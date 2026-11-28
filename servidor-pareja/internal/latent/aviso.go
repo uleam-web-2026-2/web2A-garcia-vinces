@@ -9,6 +9,7 @@ type Aviso struct {
 
 type Avisador interface {
 	Enviar(usuarioID uint, aviso Aviso)
+	EventoCreado(creadorID uint, aviso Aviso)
 }
 
 // AvisarCon configura el destino antes de registrar las rutas.

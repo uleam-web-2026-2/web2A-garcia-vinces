@@ -53,6 +53,16 @@ func (a *Avisos) Enviar(usuarioID uint, aviso latent.Aviso) {
 	enviar(a.canales[persona{id: usuarioID, rol: sesion.RolAnfitrion}], aviso)
 }
 
+func (a *Avisos) EventoCreado(creadorID uint, aviso latent.Aviso) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for p, canales := range a.canales {
+		if p.rol == sesion.RolAnfitrion && p.id != creadorID {
+			enviar(canales, aviso)
+		}
+	}
+}
+
 func enviar(canales map[chan latent.Aviso]struct{}, aviso latent.Aviso) {
 	for c := range canales {
 		select {

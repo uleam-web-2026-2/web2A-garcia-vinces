@@ -28,6 +28,8 @@ type avisadorFunc func(uint, Aviso)
 
 func (f avisadorFunc) Enviar(id uint, aviso Aviso) { f(id, aviso) }
 
+func (avisadorFunc) EventoCreado(uint, Aviso) {}
+
 func TestCambiarEstadoAvisaAlPropietario(t *testing.T) {
 	repo := &repoAviso{evento: Evento{ID: 7, UsuarioID: 42, Estado: EstadoCreado}}
 	servicio := NuevoServicioEventos(repo)

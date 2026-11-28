@@ -140,3 +140,9 @@ Cuando un anfitrión cambia el estado de su evento en Latent, el servidor avisa 
 ### D3 · El token en la dirección
 
 El constructor de WebSocket del navegador no permite fijar `Authorization`. Por eso `/ws` queda fuera del guardia HTTP y lee su token de la URL antes de `Accept`. El origen limita qué página web puede abrir la conexión, mientras que el JWT identifica a la cuenta. La URL de conexión lleva el token en su consulta. `RegistroSeguro` registra esa consulta como `token=BORRADO` desde el servidor. Pendiente comprobarlo en `logs_avisos.txt` de la prueba manual. Al vencer el token, una conexión abierta continúa con la sesión que validó al abrir. Una conexión nueva necesita un token vigente.
+
+## Semana 13 · Reto de aviso al negocio
+
+### D4 · Cómo sabe a quién avisar
+
+El rol de cada conexión sale del JWT que `Conectar` valida. Al guardar un evento nuevo, `ServicioEventos.Crear` comunica el ID del creador y el aviso. `Avisos.EventoCreado` selecciona las conexiones de los demás anfitriones. Así se cumple la exclusión del creador incluso en Latent, donde crear y administrar corresponden al mismo rol. El servicio de eventos solo conoce el hecho de negocio y el ID del creador. Si cambia el rol de alguien mientras su ventana sigue conectada, la conexión conserva el rol que traía su token al abrir. La nueva sesión debe usar un token emitido con el rol actualizado.

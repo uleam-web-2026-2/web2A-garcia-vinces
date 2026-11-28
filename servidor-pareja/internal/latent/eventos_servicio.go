@@ -54,6 +54,9 @@ func (s *ServicioEventos) Crear(ctx context.Context, usuarioID uint, in EventoNu
 	if err := s.repo.Crear(ctx, &e); err != nil {
 		return Evento{}, err
 	}
+	if s.avisos != nil {
+		s.avisos.EventoCreado(e.UsuarioID, Aviso{Tipo: "evento_nuevo", ID: e.ID, Estado: e.Estado})
+	}
 	return e, nil
 }
 
