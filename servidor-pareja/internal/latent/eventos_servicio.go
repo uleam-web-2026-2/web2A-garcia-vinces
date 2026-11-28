@@ -125,6 +125,11 @@ func (s *ServicioEventos) CambiarEstado(ctx context.Context, usuarioID, id uint,
 	if err := s.repo.Guardar(ctx, &e); err != nil {
 		return Evento{}, err
 	}
+	if s.avisos != nil {
+		s.avisos.Enviar(e.UsuarioID, Aviso{
+			Tipo: "estado_cambiado", ID: e.ID, Estado: e.Estado,
+		})
+	}
 	return e, nil
 }
 

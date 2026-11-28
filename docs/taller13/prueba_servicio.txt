@@ -1,0 +1,6 @@
+﻿=== RUN   TestCambiarEstadoAvisaAlPropietario
+--- PASS: TestCambiarEstadoAvisaAlPropietario (0.00s)
+=== RUN   TestCambioFallidoNoAvisa
+--- PASS: TestCambioFallidoNoAvisa (0.00s)
+PASS
+ok  	github.com/Jeanvncs/myfirstgo/internal/latent	0.478s
