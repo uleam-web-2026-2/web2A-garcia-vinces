@@ -20,7 +20,10 @@ var (
 
 // ServicioEventos contiene las reglas del negocio de la entidad principal.
 // No conoce HTTP ni los detalles de GORM.
-type ServicioEventos struct{ repo RepositorioEventos }
+type ServicioEventos struct {
+	repo   RepositorioEventos
+	avisos Avisador
+}
 
 func NuevoServicioEventos(repo RepositorioEventos) *ServicioEventos {
 	return &ServicioEventos{repo: repo}
