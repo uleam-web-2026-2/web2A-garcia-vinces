@@ -1,0 +1,23 @@
+meta {
+  name: Crear evento prueba
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{baseUrl}}/eventos
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nombre": "S13 base creado",
+    "disparo_por_invitado": 3,
+    "max_invitado": 10
+  }
+}
+
+settings {
+  encodeUrl: true
+}
