@@ -17,7 +17,10 @@ import (
 
 	"github.com/Jeanvncs/myfirstgo/internal/latent"
 	"github.com/Jeanvncs/myfirstgo/internal/sesion"
+	"github.com/Jeanvncs/myfirstgo/internal/transporte"
 )
+
+const origenFront = "http://localhost:5173"
 
 func main() {
 	migrate := flag.Bool("migrate", false, "crea o actualiza el esquema y termina")
@@ -100,12 +103,12 @@ func main() {
 	r := chi.NewRouter()
 	// CORS se instala primero para responder las peticiones previas OPTIONS.
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: []string{"http://localhost:5173"},
+		AllowedOrigins: []string{origenFront},
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         300,
 	}))
-	r.Use(middleware.Logger)
+	r.Use(middleware.RequestLogger(transporte.RegistroSeguro{LogFormatter: &middleware.DefaultLogFormatter{Logger: log.Default()}}))
 	// La IP viene de RemoteAddr, no de una cabecera manipulable por el cliente.
 	r.Use(middleware.ClientIPFromRemoteAddr)
 
@@ -124,6 +127,9 @@ func main() {
 	repoEventosGORM := latent.NuevoRepositorioEventos(db)
 	repoEventos := latent.NuevoRepositorioEventosSQLC(repoEventosGORM, conexionSQL)
 	servicioEventos := latent.NuevoServicioEventos(repoEventos)
+	avisos := transporte.NuevosAvisos(tokens, origenFront)
+	servicioEventos.AvisarCon(avisos)
+	r.Get("/ws", avisos.Conectar)
 	servicioFotos := latent.NuevoServicioFotos(latent.NuevoRepositorioFotosSQLC(conexionSQL))
 	(&latent.Manejador{DB: db, Tokens: tokens, Eventos: servicioEventos, Fotos: servicioFotos}).Rutas(r, tokens)
 
