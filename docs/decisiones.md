@@ -126,3 +126,17 @@ El usuario de bootstrap de PostgreSQL crea los roles una sola vez al inicializar
 ### D7 Lo que esto no frena
 
 El rol de la API todavía puede leer y modificar las filas en las tablas donde el negocio necesita operar. Una inyección que llegue a esas consultas aún podría exponer o alterar esos datos dentro de esos permisos; por eso sigue siendo obligatorio parametrizar las consultas y validar entradas. El rol no puede crear ni eliminar tablas, cambiar el esquema o administrar roles, lo que reduce el alcance de un fallo. Los permisos de base limitan el daño; no reemplazan la defensa contra inyección.
+
+## Semana 13 · Los avisos en tiempo real
+
+### D1 · Por qué WebSocket y no SSE ni sondeo
+
+Cuando un anfitrión cambia el estado de su evento en Latent, el servidor avisa a sus pestañas abiertas. El flujo actual va del servidor al navegador. Con sondeo cada cinco segundos, el cambio puede tardar casi cinco segundos en aparecer y cada ventana haría peticiones aunque no hubiera novedades. SSE alcanzaría para este flujo unidireccional en el navegador. El cliente nativo de Latent también podría usar una biblioteca SSE o una de WebSocket. Para este hito usamos WebSocket y pagamos el coste de mantener una conexión por pestaña, comprobar su origen y limpiar la suscripción cuando termina.
+
+### D2 · Quién recibe cada aviso
+
+`POST /eventos` toma `UsuarioID` de la sesión y `ServicioEventos.Crear` lo guarda en `Evento.UsuarioID`. El servicio envía ese ID después de guardar el cambio. `Avisos` busca las conexiones del ID en el espacio de anfitriones, porque los eventos pertenecen a ese rol. Un ID numérico de un invitado puede coincidir con el de una cuenta de anfitrión. Cada conexión tiene un búfer de ocho mensajes. Si está lleno, ese aviso se descarta para esa conexión. Con dos copias de la API, la memoria de suscripciones queda separada y haría falta un mecanismo compartido para entregar entre instancias.
+
+### D3 · El token en la dirección
+
+El constructor de WebSocket del navegador no permite fijar `Authorization`. Por eso `/ws` queda fuera del guardia HTTP y lee su token de la URL antes de `Accept`. El origen limita qué página web puede abrir la conexión, mientras que el JWT identifica a la cuenta. La URL de conexión lleva el token en su consulta. `RegistroSeguro` registra esa consulta como `token=BORRADO` desde el servidor. Pendiente comprobarlo en `logs_avisos.txt` de la prueba manual. Al vencer el token, una conexión abierta continúa con la sesión que validó al abrir. Una conexión nueva necesita un token vigente.
