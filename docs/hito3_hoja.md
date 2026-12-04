@@ -1,0 +1,71 @@
+# Hoja del Hito 3 · Latent
+
+## 1. Direcciones y acceso
+
+Pendiente completar con URLs públicas reales de API, pagos, cliente, MCP y contrato. En local la API usa el puerto 8081, pagos el 8091 y el cliente el 5173. Cliente: registro en `/#registro` y privacidad en `/privacidad.html`. El contrato se publica en `/api.html` del sitio. MCP se monta en la API en `/mcp`; su comprobación de salud usa `/salud` de esa dirección.
+
+Para verificación local con modo demo: Luis y Eva son anfitriones distintos. Un invitado obtiene sesión con `POST /eventos/unirse` usando el código de un evento. En producción, configura cuentas de revisión ficticias, separadas de cuentas reales. El cambio de estado se hace con `PATCH /eventos/{id}` y `{"estado":"activo"}` sobre un evento creado de su anfitrión. El invitado no puede ejecutar ese PATCH.
+
+## 2. El cliente
+
+Web estática. La construcción y el arranque local se explican en [cliente/LEEME.md](../cliente/LEEME.md).
+
+| Vista | Rutas que usa | Carga | Vacío | Error |
+| --- | --- | --- | --- | --- |
+| Cuenta de anfitrión | POST /registro, POST /login, GET /eventos | Iniciando sesión… | Todavía no tienes eventos. | Revisa tus datos o vuelve a iniciar sesión. |
+| Eventos propios | GET y POST /eventos; PUT, PATCH y DELETE /eventos/{id}; /ws | Cargando tus eventos… | Todavía no tienes eventos. | No pudimos completar la operación. |
+| Pago de un evento | GET y POST /eventos/{id}/pago | Consultando pago… | No encontramos lo que solicitaste. | No pudimos completar la operación. |
+| Invitación y álbum | POST /eventos/unirse, POST /fotos, GET /eventos/{id}/resumen y /fotos | Cargando el álbum… | Todavía no hay fotos disponibles. | No pudimos completar la operación. |
+| Reportes | POST /graphql | Cargando reporte… | Un anfitrión sin eventos obtiene conteos de cero. | No pudimos consultar ese reporte. |
+| Sugerencia | POST /ia/descripcion | Preparando una sugerencia… | Usa un tema de 1 a 100 caracteres. | No pudimos completar la operación. |
+
+## 3. Matriz rol × ruta
+
+- Público: `/salud`, `/healthz`, `POST /login`, `POST /registro`, `POST /embudo/llegada`, `POST /eventos/unirse`.
+- Anfitrión: `GET/POST /eventos`, `GET/PUT/PATCH/DELETE /eventos/{id}`, `PATCH /eventos/{id}/estado`, `GET/POST /eventos/{id}/pago`, `POST /graphql`, `POST /ia/descripcion`.
+- Invitado: `POST /fotos` para su propia sesión de invitado.
+- Ambos roles: `GET /eventos/{id}/resumen` y `GET /eventos/{id}/fotos`, con acceso limitado al evento correspondiente. `/ws` requiere token. `/mcp` requiere token y las tres herramientas requieren anfitrión.
+
+## 4. Los mensajes de pagos
+
+| Mensaje | Campos | Publica | Consume |
+| --- | --- | --- | --- |
+| `cola.cobros_solicitados` | `id`, `intento`, `cupon`, `monto_centavos` | API | Pagos |
+| `cola.cobros_resueltos` | `id`, `estado`, `total_centavos` | Pagos | API |
+
+La clave de idempotencia es `id` del mensaje, almacenada como `solicitud_id` en `pagos.cobros`. Prueba `TestCobroDuplicadoSeRegistraUnaVez`. El cupón LATENT10 reduce USD 15,00 a USD 13,50 en la simulación.
+
+## 5. Los avisos del WebSocket
+
+`/ws?token=…` sobre el origen HTTPS autorizado. `estado_cambiado` y `pago_resuelto` llegan al dueño del evento, con `tipo`, `id` y `estado`. Los cambios por MCP usan el mismo servicio de eventos.
+
+## 6. Los reportes de GraphQL
+
+Anfitrión autenticado. `query { eventosPorEstado { estado cantidad } }` y `query Participacion($id: Int!) { participacionEvento(id: $id) { invitados fotos } }`. La segunda necesita el ID de un evento propio. Límites de 8 niveles y 40 selecciones; el esquema de los reportes es plano y no permite una consulta válida de profundidad 9.
+
+## 7. La IA
+
+`POST /ia/descripcion`, cuerpo `{"tema":"Encuentro familiar"}`. `IA_PROVEEDOR` elige `gemini` o `groq`; límite de 10 solicitudes por usuario por hora. La clave y el modelo se configuran en el servidor.
+
+MCP: `listar_mis_eventos` con `{}`, `ver_resumen_evento` con `{"id":1}` y `cambiar_estado_evento` con `{"id":1,"estado":"activo"}`. La última modifica datos. El invitado no puede usarla.
+
+## 8. El embudo
+
+Fuente interna: `public.embudo`. Pendientes la fecha y el enlace de la publicación y las métricas reales de Cloudflare Web Analytics, la red social y PostgreSQL. Documentar las tres para el mismo intervalo.
+
+## 9. El cambio anunciado
+
+Pendiente del anuncio. Registrar el enlace del PR y la tabla de archivos previstos y tocados cuando exista el pedido.
+
+## 10. Recuadro de cumplimiento
+
+Completar con la evidencia verificable antes de entregar.
+
+- [ ] HTTPS y documentación pública
+- [ ] Contrato validado y pantallas de los dos roles
+- [ ] Cinco pruebas reales y correcciones con evidencias
+- [ ] Embudo contrastado con fuentes externas
+- [ ] Pago con cupón, caída, recuperación e idempotencia comprobados
+- [ ] WebSocket, GraphQL, seguridad, IA y MCP comprobados en público
+- [ ] Integración continua verde en GitHub
+- [ ] Predicción y PR del cambio anunciado
