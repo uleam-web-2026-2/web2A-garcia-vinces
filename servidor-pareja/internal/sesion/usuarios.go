@@ -34,7 +34,7 @@ func (Usuario) TableName() string {
 	return "cuentas"
 }
 
-// Sembrar deja dos usuarios de ejemplo, uno por rol. Corre en cada
+// Sembrar deja cuentas de ejemplo para los dos roles. Corre en cada
 // arranque: si cambian un rol o una contraseña aquí, al reiniciar el
 // servidor el usuario queda actualizado. Son usuarios y contraseñas
 // INVENTADOS, solo para probar: nunca una contraseña real.
@@ -42,6 +42,7 @@ func Sembrar(db *gorm.DB) error {
 	ejemplos := []struct{ nombre, rol, clave string }{
 		{"ana", RolInvitado, "ana-2026"},
 		{"luis", RolAnfitrion, "luis-2026"},
+		{"eva", RolAnfitrion, "eva-2026"},
 	}
 	for _, e := range ejemplos {
 		if err := guardarCuenta(db, e.nombre, e.rol, e.clave); err != nil {

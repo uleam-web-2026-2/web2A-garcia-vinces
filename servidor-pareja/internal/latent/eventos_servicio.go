@@ -20,7 +20,10 @@ var (
 
 // ServicioEventos contiene las reglas del negocio de la entidad principal.
 // No conoce HTTP ni los detalles de GORM.
-type ServicioEventos struct{ repo RepositorioEventos }
+type ServicioEventos struct {
+	repo   RepositorioEventos
+	avisos Avisador
+}
 
 func NuevoServicioEventos(repo RepositorioEventos) *ServicioEventos {
 	return &ServicioEventos{repo: repo}
@@ -50,6 +53,9 @@ func (s *ServicioEventos) Crear(ctx context.Context, usuarioID uint, in EventoNu
 	}
 	if err := s.repo.Crear(ctx, &e); err != nil {
 		return Evento{}, err
+	}
+	if s.avisos != nil {
+		s.avisos.EventoCreado(e.UsuarioID, Aviso{Tipo: "evento_nuevo", ID: e.ID, Estado: e.Estado})
 	}
 	return e, nil
 }
@@ -118,6 +124,11 @@ func (s *ServicioEventos) CambiarEstado(ctx context.Context, usuarioID, id uint,
 	}
 	if err := s.repo.Guardar(ctx, &e); err != nil {
 		return Evento{}, err
+	}
+	if s.avisos != nil {
+		s.avisos.Enviar(e.UsuarioID, Aviso{
+			Tipo: "estado_cambiado", ID: e.ID, Estado: e.Estado,
+		})
 	}
 	return e, nil
 }

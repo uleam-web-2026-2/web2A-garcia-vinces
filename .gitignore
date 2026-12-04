@@ -3,7 +3,11 @@
 bin/
 .env
 .env.*
+docker.env
 .DS_Store
 *.log
 
 !.env.example
+!.env.docker.example
+!.env.compose.example
+!.env.taller12.example

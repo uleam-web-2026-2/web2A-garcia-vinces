@@ -1,0 +1,13 @@
+# Semana 10 · resultados posteriores en Bruno
+
+Ejecución reportada desde la extensión de Bruno en VS Code contra `http://localhost:8081`, con el entorno `local`. Los JWT no se copian a este archivo.
+
+| Paso | Petición | HTTP | Resultado observado |
+|---|---|---:|---|
+| 0 | POST /eventos/unirse (preparación) | 200 | Invitado registrado y token guardado por Bruno |
+| 1 | GET /eventos/2/fotos sin token | 401 | `no_autenticado` |
+| 2 | POST /login | 200 | Inicio de sesión correcto; token guardado por Bruno |
+| 3 | GET /eventos/2/fotos como invitado | 200 | `datos: []` |
+| 4 | PATCH /eventos/2 como invitado | 403 | `rol_no_permitido` |
+| 5 | PATCH /eventos/2 como anfitrión | 200 | El evento 2 pasó de `creado` a `activo` |
+| 6 | PATCH /eventos/1 (finalizado → activo) | 422 | `transicion_prohibida` |

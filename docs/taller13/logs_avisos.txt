@@ -1,0 +1,8 @@
+2026/11/28 17:49:55 "POST http://localhost:8082/login HTTP/1.1" from 172.20.0.1:35276 - 200 220B in 67.086025ms
+2026/11/28 17:49:55 "GET http://localhost:8082/ws?token=BORRADO HTTP/1.1" from 172.20.0.1:43250 - 101 0B in 1m18.285860448s
+2026/11/28 17:52:12 "POST http://localhost:8082/login HTTP/1.1" from 172.20.0.1:50258 - 200 220B in 66.501509ms
+2026/11/28 17:52:12 "GET http://localhost:8082/ws?token=BORRADO HTTP/1.1" from 172.20.0.1:35284 - 101 0B in 2m17.497310511s
+2026/11/28 17:52:13 "POST http://localhost:8082/login HTTP/1.1" from 172.20.0.1:50258 - 200 220B in 62.396045ms
+2026/11/28 17:52:13 "GET http://localhost:8082/ws?token=BORRADO HTTP/1.1" from 172.20.0.1:50268 - 101 0B in 874.454695ms
+2026/11/28 17:54:07 "POST http://localhost:8082/eventos HTTP/1.1" from 172.20.0.1:59306 - 201 209B in 54.863996ms
+2026/11/28 17:55:31 "PATCH http://localhost:8082/eventos/6 HTTP/1.1" from 172.20.0.1:59048 - 200 209B in 67.175362ms

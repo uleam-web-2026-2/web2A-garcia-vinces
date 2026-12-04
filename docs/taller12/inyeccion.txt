@@ -1,0 +1,18 @@
+Petición normal (GET /eventos/2/fotos)
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf8
+Vary: Origin
+Date: Fri, 20 Nov 2026 17:53:17 GMT
+Content-Length: 23
+
+{"ok":true,"datos":[]}
+
+Petición manipulada (GET /eventos/1%20OR%201=1/fotos)
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf8
+Vary: Origin
+Date: Fri, 20 Nov 2026 16:59:07 GMT
+Content-Length: 92
+
+{"ok":false,"error":{"codigo":"id_invalido","mensaje":"El id debe ser un numero positivo"}}
+
