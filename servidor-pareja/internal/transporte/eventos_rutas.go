@@ -1,4 +1,4 @@
-package latent
+package transporte
 
 import (
 	"github.com/go-chi/chi/v5"
@@ -8,14 +8,8 @@ import (
 
 // Rutas registra todas las rutas de Latent y decide cuáles piden token y
 // qué rol puede usar cada una (matriz ruta × rol).
-func (m *Manejador) Rutas(r chi.Router, tokens *sesion.Tokens) {
+func (m *EventosHTTP) Rutas(r chi.Router, tokens *sesion.Tokens) {
 	m.Tokens = tokens
-	if m.Eventos == nil {
-		m.Eventos = NuevoServicioEventos(NuevoRepositorioEventos(m.DB))
-	}
-	if m.Fotos == nil {
-		m.Fotos = NuevoServicioFotos(NuevoRepositorioFotosGORM(m.DB))
-	}
 	// Pública: el invitado entra con el código del evento (el QR), sin cuenta.
 	r.Post("/eventos/unirse", m.unirse)
 

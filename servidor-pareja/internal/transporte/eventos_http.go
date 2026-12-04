@@ -1,38 +1,29 @@
-package latent
+package transporte
 
 import (
 	"encoding/json"
 	"errors"
+	"github.com/Jeanvncs/myfirstgo/internal/latent"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/Jeanvncs/myfirstgo/internal/sesion"
 
 	"github.com/Jeanvncs/myfirstgo/internal/respuesta"
 )
 
-type Manejador struct {
-	DB      *gorm.DB
+type EventosHTTP struct {
+	album   latent.RepositorioAlbum
 	Tokens  *sesion.Tokens
-	Eventos *ServicioEventos
-	Fotos   *ServicioFotos
+	Eventos *latent.ServicioEventos
+	Fotos   *latent.ServicioFotos
 }
 
 var rePin = regexp.MustCompile(`^\d{4}$`)
-
-type errHTTP struct {
-	status int
-	codigo string
-	msg    string
-}
-
-func (e *errHTTP) Error() string { return e.msg }
 
 func leerID(w http.ResponseWriter, r *http.Request) (uint, bool) {
 	n, err := strconv.Atoi(chi.URLParam(r, "id"))
@@ -44,14 +35,14 @@ func leerID(w http.ResponseWriter, r *http.Request) (uint, bool) {
 }
 
 // POST /eventos
-func (m *Manejador) crearEvento(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) crearEvento(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r) // el guardia ya comprobó el token y el rol
 	var in EventoEntrada
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		respuesta.Error(w, http.StatusBadRequest, "json_invalido", "El cuerpo no es un JSON válido")
 		return
 	}
-	ev, err := m.eventos().Crear(r.Context(), ses.UsuarioID, in.comoNuevo())
+	ev, err := m.Eventos.Crear(r.Context(), ses.UsuarioID, in.comoNuevo())
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
@@ -59,31 +50,17 @@ func (m *Manejador) crearEvento(w http.ResponseWriter, r *http.Request) {
 	respuesta.Exito(w, http.StatusCreated, nuevaEventoSalida(ev))
 }
 
-func (m *Manejador) fotos() *ServicioFotos {
-	if m.Fotos == nil {
-		m.Fotos = NuevoServicioFotos(NuevoRepositorioFotosGORM(m.DB))
-	}
-	return m.Fotos
-}
-
-func (m *Manejador) eventos() *ServicioEventos {
-	if m.Eventos == nil {
-		m.Eventos = NuevoServicioEventos(NuevoRepositorioEventos(m.DB))
-	}
-	return m.Eventos
-}
-
-func (m *Manejador) responderErrorEvento(w http.ResponseWriter, err error) {
+func (m *EventosHTTP) responderErrorEvento(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrEventoInvalido):
+	case errors.Is(err, latent.ErrEventoInvalido):
 		respuesta.Error(w, http.StatusBadRequest, "evento_invalido", err.Error())
-	case errors.Is(err, ErrEventoNoEncontrado):
+	case errors.Is(err, latent.ErrEventoNoEncontrado):
 		respuesta.Error(w, http.StatusNotFound, "no_encontrado", err.Error())
-	case errors.Is(err, ErrEventoAjeno):
+	case errors.Is(err, latent.ErrEventoAjeno):
 		respuesta.Error(w, http.StatusForbidden, "no_es_tuyo", err.Error())
-	case errors.Is(err, ErrTransicion):
+	case errors.Is(err, latent.ErrTransicion):
 		respuesta.Error(w, http.StatusUnprocessableEntity, "transicion_prohibida", err.Error())
-	case errors.Is(err, ErrEventoBloqueado), errors.Is(err, ErrEventoConDatos):
+	case errors.Is(err, latent.ErrEventoBloqueado), errors.Is(err, latent.ErrEventoConDatos):
 		respuesta.Error(w, http.StatusConflict, "evento_bloqueado", err.Error())
 	default:
 		respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo completar la operación")
@@ -91,7 +68,7 @@ func (m *Manejador) responderErrorEvento(w http.ResponseWriter, err error) {
 }
 
 // POST /eventos/unirse
-func (m *Manejador) unirse(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) unirse(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		CodigoAcceso string `json:"codigo_acceso"`
 		Nombre       string `json:"nombre"`
@@ -107,50 +84,23 @@ func (m *Manejador) unirse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var inv Invitado
-	err := m.DB.Transaction(func(tx *gorm.DB) error {
-		// Bloquea la fila del evento mientras dure la transacción,
-		// así dos "unirse" simultáneos no cuentan el mismo cupo libre.
-		var ev Evento
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("codigo_acceso = ?", in.CodigoAcceso).First(&ev).Error; err != nil {
-			return &errHTTP{http.StatusNotFound, "codigo_inexistente", "El código de acceso no existe"}
-		}
-		if ev.Estado == EstadoFinalizado || ev.Estado == EstadoCancelado {
-			return &errHTTP{http.StatusConflict, "evento_cerrado", "El evento ya no admite invitados"}
-		}
-
-		// ¿Ya existe con ese nombre? Reutiliza su registro (no consume cupo nuevo).
-		err := tx.Where("evento_id = ? AND nombre = ?", ev.ID, in.Nombre).First(&inv).Error
-		if err == nil {
-			if inv.Pin != in.Pin {
-				return &errHTTP{http.StatusUnauthorized, "pin_incorrecto", "PIN incorrecto"}
-			}
-			return nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return err // error real de BD, no "no encontrado"
-		}
-
-		var total int64
-		tx.Model(&Invitado{}).Where("evento_id = ?", ev.ID).Count(&total)
-		if int(total) >= ev.MaxInvitado {
-			return &errHTTP{http.StatusConflict, "evento_lleno", "El evento alcanzó el máximo de invitados"}
-		}
-
-		inv = Invitado{Nombre: in.Nombre, Pin: in.Pin, EventoID: ev.ID}
-		return tx.Create(&inv).Error
-	})
-
+	inv, err := m.album.Unir(r.Context(), in.CodigoAcceso, in.Nombre, in.Pin)
 	if err != nil {
-		var eh *errHTTP
-		if errors.As(err, &eh) {
-			respuesta.Error(w, eh.status, eh.codigo, eh.msg)
-			return
+		switch {
+		case errors.Is(err, latent.ErrCodigoAcceso):
+			respuesta.Error(w, http.StatusNotFound, "codigo_inexistente", err.Error())
+		case errors.Is(err, latent.ErrEventoCerrado):
+			respuesta.Error(w, http.StatusConflict, "evento_cerrado", err.Error())
+		case errors.Is(err, latent.ErrPinIncorrecto):
+			respuesta.Error(w, http.StatusUnauthorized, "pin_incorrecto", err.Error())
+		case errors.Is(err, latent.ErrEventoLleno):
+			respuesta.Error(w, http.StatusConflict, "evento_lleno", err.Error())
+		default:
+			respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo registrar al invitado")
 		}
-		respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo registrar al invitado")
 		return
 	}
+
 	token := ""
 	if m.Tokens != nil {
 		var err error
@@ -164,7 +114,7 @@ func (m *Manejador) unirse(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /fotos
-func (m *Manejador) crearFoto(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) crearFoto(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r)
 	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
 	var in struct {
@@ -191,8 +141,8 @@ func (m *Manejador) crearFoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reintento del celular con el mismo uuid: no se cuenta dos veces.
-	var existente Foto
-	if err := m.DB.Where("uuid = ?", in.UUID).First(&existente).Error; err == nil {
+	existente, err := m.album.BuscarFoto(r.Context(), in.UUID)
+	if err == nil {
 		if existente.InvitadoID != ses.InvitadoID {
 			respuesta.Error(w, http.StatusForbidden, "foto_no_pertenece", "Esta foto pertenece a otra sesión")
 			return
@@ -201,18 +151,19 @@ func (m *Manejador) crearFoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	foto := Foto{UUID: in.UUID, URLArchivo: in.URLArchivo, Sincronizado: true, InvitadoID: in.InvitadoID}
-	err := m.fotos().Guardar(r.Context(), &foto)
+	if !errors.Is(err, latent.ErrNoEncontrado) {
+		respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo consultar la foto")
+		return
+	}
+	foto := latent.Foto{UUID: in.UUID, URLArchivo: in.URLArchivo, Sincronizado: true, InvitadoID: in.InvitadoID}
+	err = m.Fotos.Guardar(r.Context(), &foto)
 	if err != nil {
-		var eh *errHTTP
 		switch {
-		case errors.As(err, &eh):
-			respuesta.Error(w, eh.status, eh.codigo, eh.msg)
-		case errors.Is(err, ErrNoEncontrado):
+		case errors.Is(err, latent.ErrNoEncontrado):
 			respuesta.Error(w, http.StatusNotFound, "invitado_no_encontrado", "El invitado no existe")
-		case errors.Is(err, ErrEventoNoActivo):
+		case errors.Is(err, latent.ErrEventoNoActivo):
 			respuesta.Error(w, http.StatusForbidden, "evento_no_activo", "El evento no está activo")
-		case errors.Is(err, ErrLimiteFotos):
+		case errors.Is(err, latent.ErrLimiteFotos):
 			respuesta.Error(w, http.StatusForbidden, "limite_alcanzado", "Se alcanzó el límite de fotos por invitado")
 		default:
 			respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo guardar")
@@ -235,19 +186,19 @@ func archivoImagenPermitido(valor string) bool {
 }
 
 // GET /eventos/{id}/fotos
-func (m *Manejador) listarFotos(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) listarFotos(w http.ResponseWriter, r *http.Request) {
 	id, ok := leerID(w, r)
 	if !ok {
 		return
 	}
-	var ev Evento
-	if err := m.DB.First(&ev, id).Error; err != nil {
-		respuesta.Error(w, http.StatusNotFound, "no_encontrado", "Evento no encontrado")
+	ev, err := m.Eventos.Resumen(r.Context(), id)
+	if err != nil {
+		m.responderErrorEvento(w, err)
 		return
 	}
 	ses, _ := sesion.De(r)
 	if ses.Rol == sesion.RolAnfitrion {
-		if _, err := m.eventos().Obtener(r.Context(), ses.UsuarioID, id); err != nil {
+		if _, err := m.Eventos.Obtener(r.Context(), ses.UsuarioID, id); err != nil {
 			m.responderErrorEvento(w, err)
 			return
 		}
@@ -255,12 +206,12 @@ func (m *Manejador) listarFotos(w http.ResponseWriter, r *http.Request) {
 		respuesta.Error(w, http.StatusForbidden, "evento_no_autorizado", "La sesión no pertenece a este evento")
 		return
 	}
-	if ses.Rol == sesion.RolInvitado && ev.Estado != EstadoFinalizado {
-		respuesta.Exito(w, http.StatusOK, []Foto{})
+	if ses.Rol == sesion.RolInvitado && ev.Estado != latent.EstadoFinalizado {
+		respuesta.Exito(w, http.StatusOK, []latent.Foto{})
 		return
 	}
-	fotos := []Foto{}
-	if err := m.DB.Where("evento_id = ?", ev.ID).Order("id").Find(&fotos).Error; err != nil {
+	fotos, err := m.album.ListarFotos(r.Context(), ev.ID)
+	if err != nil {
 		respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo listar")
 		return
 	}
@@ -268,7 +219,7 @@ func (m *Manejador) listarFotos(w http.ResponseWriter, r *http.Request) {
 }
 
 // PATCH /eventos/{id}/estado
-func (m *Manejador) cambiarEstado(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) cambiarEstado(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r) // el guardia ya comprobó el token y el rol
 	id, ok := leerID(w, r)
 	if !ok {
@@ -281,7 +232,7 @@ func (m *Manejador) cambiarEstado(w http.ResponseWriter, r *http.Request) {
 		respuesta.Error(w, http.StatusBadRequest, "json_invalido", "El cuerpo no es un JSON válido")
 		return
 	}
-	ev, err := m.eventos().CambiarEstado(r.Context(), ses.UsuarioID, id, in.Estado)
+	ev, err := m.Eventos.CambiarEstado(r.Context(), ses.UsuarioID, id, in.Estado)
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
@@ -290,13 +241,13 @@ func (m *Manejador) cambiarEstado(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /eventos/{id}
-func (m *Manejador) verEvento(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) verEvento(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r) // el guardia ya comprobó el token y el rol
 	id, ok := leerID(w, r)
 	if !ok {
 		return
 	}
-	ev, err := m.eventos().Obtener(r.Context(), ses.UsuarioID, id)
+	ev, err := m.Eventos.Obtener(r.Context(), ses.UsuarioID, id)
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
@@ -305,7 +256,7 @@ func (m *Manejador) verEvento(w http.ResponseWriter, r *http.Request) {
 }
 
 // actualizarEvento edita la configuración del evento antes de iniciarlo.
-func (m *Manejador) actualizarEvento(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) actualizarEvento(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r)
 	id, ok := leerID(w, r)
 	if !ok {
@@ -316,7 +267,7 @@ func (m *Manejador) actualizarEvento(w http.ResponseWriter, r *http.Request) {
 		respuesta.Error(w, http.StatusBadRequest, "json_invalido", "El cuerpo no es un JSON válido")
 		return
 	}
-	ev, err := m.eventos().Actualizar(r.Context(), ses.UsuarioID, id, in.comoEdicion())
+	ev, err := m.Eventos.Actualizar(r.Context(), ses.UsuarioID, id, in.comoEdicion())
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
@@ -324,13 +275,13 @@ func (m *Manejador) actualizarEvento(w http.ResponseWriter, r *http.Request) {
 	respuesta.Exito(w, http.StatusOK, nuevaEventoSalida(ev))
 }
 
-func (m *Manejador) eliminarEvento(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) eliminarEvento(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r)
 	id, ok := leerID(w, r)
 	if !ok {
 		return
 	}
-	if err := m.eventos().Eliminar(r.Context(), ses.UsuarioID, id); err != nil {
+	if err := m.Eventos.Eliminar(r.Context(), ses.UsuarioID, id); err != nil {
 		m.responderErrorEvento(w, err)
 		return
 	}
@@ -338,9 +289,9 @@ func (m *Manejador) eliminarEvento(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /eventos — lista los eventos del anfitrión autenticado.
-func (m *Manejador) listarEventos(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) listarEventos(w http.ResponseWriter, r *http.Request) {
 	ses, _ := sesion.De(r)
-	eventos, err := m.eventos().Listar(r.Context(), ses.UsuarioID)
+	eventos, err := m.Eventos.Listar(r.Context(), ses.UsuarioID)
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
@@ -349,19 +300,19 @@ func (m *Manejador) listarEventos(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /eventos/{id}/resumen — datos mínimos que necesita cualquier asistente.
-func (m *Manejador) resumenEvento(w http.ResponseWriter, r *http.Request) {
+func (m *EventosHTTP) resumenEvento(w http.ResponseWriter, r *http.Request) {
 	id, ok := leerID(w, r)
 	if !ok {
 		return
 	}
-	ev, err := m.eventos().Resumen(r.Context(), id)
+	ev, err := m.Eventos.Resumen(r.Context(), id)
 	if err != nil {
 		m.responderErrorEvento(w, err)
 		return
 	}
 	ses, _ := sesion.De(r)
 	if ses.Rol == sesion.RolAnfitrion {
-		if _, err := m.eventos().Obtener(r.Context(), ses.UsuarioID, id); err != nil {
+		if _, err := m.Eventos.Obtener(r.Context(), ses.UsuarioID, id); err != nil {
 			m.responderErrorEvento(w, err)
 			return
 		}
@@ -373,4 +324,8 @@ func (m *Manejador) resumenEvento(w http.ResponseWriter, r *http.Request) {
 		"id": ev.ID, "nombre": ev.Nombre, "estado": ev.Estado,
 		"disparo_por_invitado": ev.DisparoPorInvitado,
 	})
+}
+
+func NuevoEventosHTTP(eventos *latent.ServicioEventos, fotos *latent.ServicioFotos, album latent.RepositorioAlbum) *EventosHTTP {
+	return &EventosHTTP{Eventos: eventos, Fotos: fotos, album: album}
 }

@@ -136,7 +136,7 @@ func main() {
 		r.Use(middleware.ClientIPFromHeader("CF-Connecting-IP", "127.0.0.0/8", "::1/128"))
 	}
 
-	login := &sesion.Manejador{DB: db, Tokens: tokens}
+	login := transporte.NuevoLoginHTTP(sesion.NuevoRepositorioCuentas(db), tokens)
 	// El límite es específico del login: cinco intentos por minuto y dirección IP.
 	r.With(httprate.LimitBy(5, time.Minute, porIP)).Post("/login", login.Login)
 	salud := func(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +175,7 @@ func main() {
 	r.With(tokens.Autenticar, sesion.SoloRol(sesion.RolAnfitrion), limiteIA).
 		Post("/ia/descripcion", transporte.SugerirDescripcion(asistente.Nuevo(transporte.ModeloConfigurado())))
 	servicioFotos := latent.NuevoServicioFotos(latent.NuevoRepositorioFotosSQLC(conexionSQL))
-	(&latent.Manejador{DB: db, Tokens: tokens, Eventos: servicioEventos, Fotos: servicioFotos}).Rutas(r, tokens)
+	transporte.NuevoEventosHTTP(servicioEventos, servicioFotos, latent.NuevoRepositorioAlbum(db)).Rutas(r, tokens)
 
 	log.Println("Latent escuchando en :" + puerto)
 	server := &http.Server{Addr: ":" + puerto, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}

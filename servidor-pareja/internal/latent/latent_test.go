@@ -1,9 +1,11 @@
-package latent
+package latent_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Jeanvncs/myfirstgo/internal/latent"
+	"github.com/Jeanvncs/myfirstgo/internal/transporte"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -64,13 +66,13 @@ func nuevoServidor(t *testing.T) *servidorPrueba {
 			sqlDB.Close()
 		}
 	})
-	if err := db.AutoMigrate(&Usuario{}, &Evento{}, &Invitado{}, &Foto{}); err != nil {
+	if err := db.AutoMigrate(&latent.Usuario{}, &latent.Evento{}, &latent.Invitado{}, &latent.Foto{}); err != nil {
 		t.Fatal(err)
 	}
 
 	tk := nuevosTokens()
 	r := chi.NewRouter()
-	(&Manejador{DB: db, Tokens: tk}).Rutas(r, tk)
+	transporte.NuevoEventosHTTP(latent.NuevoServicioEventos(latent.NuevoRepositorioEventos(db)), latent.NuevoServicioFotos(latent.NuevoRepositorioFotosGORM(db)), latent.NuevoRepositorioAlbum(db)).Rutas(r, tk)
 	return &servidorPrueba{DB: db, router: r, tokens: tk}
 }
 
@@ -134,9 +136,9 @@ func TestCodigoInexistente(t *testing.T) {
 
 func TestCuotaAgotada(t *testing.T) {
 	s := nuevoServidor(t)
-	ev := Evento{Nombre: "Boda", CodigoAcceso: "T-1", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: EstadoActivo, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Boda", CodigoAcceso: "T-1", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: latent.EstadoActivo, UsuarioID: 1}
 	crear(t, s.DB, &ev)
-	inv := Invitado{Nombre: "Carlos", Pin: "0427", FotosTomadas: 3, EventoID: ev.ID}
+	inv := latent.Invitado{Nombre: "Carlos", Pin: "0427", FotosTomadas: 3, EventoID: ev.ID}
 	crear(t, s.DB, &inv)
 
 	cuerpo := fmt.Sprintf(`{"uuid":"u-1","url_archivo":"/archivos/1.jpg","invitado_id":%d}`, inv.ID)
@@ -146,7 +148,7 @@ func TestCuotaAgotada(t *testing.T) {
 
 func TestEstadoDesconocido(t *testing.T) {
 	s := nuevoServidor(t)
-	ev := Evento{Nombre: "Boda", CodigoAcceso: "T-2", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: EstadoCreado, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Boda", CodigoAcceso: "T-2", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: latent.EstadoCreado, UsuarioID: 1}
 	crear(t, s.DB, &ev)
 
 	ruta := fmt.Sprintf("/eventos/%d/estado", ev.ID)
@@ -156,18 +158,18 @@ func TestEstadoDesconocido(t *testing.T) {
 
 func TestTransicionProhibida(t *testing.T) {
 	s := nuevoServidor(t)
-	ev := Evento{Nombre: "Boda", CodigoAcceso: "T-3", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: EstadoFinalizado, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Boda", CodigoAcceso: "T-3", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: latent.EstadoFinalizado, UsuarioID: 1}
 	crear(t, s.DB, &ev)
 
 	ruta := fmt.Sprintf("/eventos/%d/estado", ev.ID)
 	rec := llamarComo(s, sesion.RolAnfitrion, 1, "PATCH", ruta, `{"estado":"activo"}`)
 	esperar(t, rec, http.StatusUnprocessableEntity)
 
-	var despues Evento
+	var despues latent.Evento
 	if err := s.DB.First(&despues, ev.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if despues.Estado != EstadoFinalizado {
+	if despues.Estado != latent.EstadoFinalizado {
 		t.Fatalf("el estado cambió a %s y debía seguir finalizado", despues.Estado)
 	}
 }
@@ -184,13 +186,13 @@ func TestEventoCRUD(t *testing.T) {
 		`{"id":77,"estado":"finalizado","nombre":"Cumpleaños","disparo_por_invitado":3,"max_invitado":30}`)
 	esperar(t, creado, http.StatusCreated)
 	var envoltura struct {
-		Datos EventoSalida `json:"datos"`
+		Datos transporte.EventoSalida `json:"datos"`
 	}
 	if err := json.Unmarshal(creado.Body.Bytes(), &envoltura); err != nil {
 		t.Fatal(err)
 	}
 	id := envoltura.Datos.ID
-	if id == 0 || id == 77 || envoltura.Datos.Estado != EstadoCreado || envoltura.Datos.CodigoAcceso == "" {
+	if id == 0 || id == 77 || envoltura.Datos.Estado != latent.EstadoCreado || envoltura.Datos.CodigoAcceso == "" {
 		t.Fatalf("el cliente alteró el id o el estado inicial: %+v", envoltura.Datos)
 	}
 
@@ -214,17 +216,17 @@ func TestDemoHito2RespuestasDeRolesYTransicion(t *testing.T) {
 	if err := sesion.Sembrar(s.DB); err != nil {
 		t.Fatal(err)
 	}
-	usuario := Usuario{ID: 2, Nombre: "luis", Rol: sesion.RolAnfitrion}
+	usuario := latent.Usuario{ID: 2, Nombre: "luis", Rol: sesion.RolAnfitrion}
 	crear(t, s.DB, &usuario)
 
-	finalizado := Evento{Nombre: "Boda revelada", CodigoAcceso: "EVT-DEMO1", DisparoPorInvitado: 3, MaxInvitado: 50, Estado: EstadoFinalizado, UsuarioID: 2}
-	creado := Evento{Nombre: "Fiesta de demostración", CodigoAcceso: "EVT-DEMO2", DisparoPorInvitado: 3, MaxInvitado: 50, Estado: EstadoCreado, UsuarioID: 2}
+	finalizado := latent.Evento{Nombre: "Boda revelada", CodigoAcceso: "EVT-DEMO1", DisparoPorInvitado: 3, MaxInvitado: 50, Estado: latent.EstadoFinalizado, UsuarioID: 2}
+	creado := latent.Evento{Nombre: "Fiesta de demostración", CodigoAcceso: "EVT-DEMO2", DisparoPorInvitado: 3, MaxInvitado: 50, Estado: latent.EstadoCreado, UsuarioID: 2}
 	crear(t, s.DB, &finalizado)
 	crear(t, s.DB, &creado)
 
 	r := chi.NewRouter()
-	r.Post("/login", (&sesion.Manejador{DB: s.DB, Tokens: s.tokens}).Login)
-	(&Manejador{DB: s.DB, Tokens: s.tokens}).Rutas(r, s.tokens)
+	r.Post("/login", transporte.NuevoLoginHTTP(sesion.NuevoRepositorioCuentas(s.DB), s.tokens).Login)
+	transporte.NuevoEventosHTTP(latent.NuevoServicioEventos(latent.NuevoRepositorioEventos(s.DB)), latent.NuevoServicioFotos(latent.NuevoRepositorioFotosGORM(s.DB)), latent.NuevoRepositorioAlbum(s.DB)).Rutas(r, s.tokens)
 	s.router = r
 
 	// Petición 1: ruta protegida sin token.
@@ -287,7 +289,7 @@ func loginDePrueba(t *testing.T, s *servidorPrueba, usuario, clave string) strin
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(fmt.Sprintf(`{"usuario":%q,"clave":%q}`, usuario, clave)))
 	res := httptest.NewRecorder()
-	(&sesion.Manejador{DB: s.DB, Tokens: s.tokens}).Login(res, req)
+	transporte.NuevoLoginHTTP(sesion.NuevoRepositorioCuentas(s.DB), s.tokens).Login(res, req)
 	esperar(t, res, http.StatusOK)
 	var cuerpo struct {
 		Datos struct {
@@ -305,15 +307,15 @@ type repositorioFotosFalso struct {
 	err     error
 }
 
-func (r *repositorioFotosFalso) GuardarFoto(_ context.Context, _ *Foto) error {
+func (r *repositorioFotosFalso) GuardarFoto(_ context.Context, _ *latent.Foto) error {
 	r.llamado = true
 	return r.err
 }
 
 func TestServicioFotosUsaRepositorioFalso(t *testing.T) {
 	repo := &repositorioFotosFalso{}
-	servicio := NuevoServicioFotos(repo)
-	if err := servicio.Guardar(context.Background(), &Foto{}); err != nil {
+	servicio := latent.NuevoServicioFotos(repo)
+	if err := servicio.Guardar(context.Background(), &latent.Foto{}); err != nil {
 		t.Fatal(err)
 	}
 	if !repo.llamado {
@@ -323,20 +325,20 @@ func TestServicioFotosUsaRepositorioFalso(t *testing.T) {
 
 func TestGuardarFotoGORMRevierteCuotaSiFallaInsercion(t *testing.T) {
 	s := nuevoServidor(t)
-	ev := Evento{Nombre: "Boda", CodigoAcceso: "ROLLBACK-GORM", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: EstadoActivo, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Boda", CodigoAcceso: "ROLLBACK-GORM", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: latent.EstadoActivo, UsuarioID: 1}
 	crear(t, s.DB, &ev)
-	inv := Invitado{Nombre: "Rollback GORM", Pin: "0427", EventoID: ev.ID}
+	inv := latent.Invitado{Nombre: "Rollback GORM", Pin: "0427", EventoID: ev.ID}
 	crear(t, s.DB, &inv)
-	existente := Foto{UUID: "duplicada-gorm", URLArchivo: "/archivos/existente.jpg", Sincronizado: true, EventoID: ev.ID, InvitadoID: inv.ID}
+	existente := latent.Foto{UUID: "duplicada-gorm", URLArchivo: "/archivos/existente.jpg", Sincronizado: true, EventoID: ev.ID, InvitadoID: inv.ID}
 	crear(t, s.DB, &existente)
 
-	err := NuevoServicioFotos(NuevoRepositorioFotosGORM(s.DB)).Guardar(context.Background(), &Foto{
+	err := latent.NuevoServicioFotos(latent.NuevoRepositorioFotosGORM(s.DB)).Guardar(context.Background(), &latent.Foto{
 		UUID: existente.UUID, URLArchivo: "/archivos/repetida.jpg", Sincronizado: true, InvitadoID: inv.ID,
 	})
 	if err == nil {
 		t.Fatal("se esperaba un error por UUID duplicado")
 	}
-	var despues Invitado
+	var despues latent.Invitado
 	if err := s.DB.First(&despues, inv.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +346,7 @@ func TestGuardarFotoGORMRevierteCuotaSiFallaInsercion(t *testing.T) {
 		t.Fatalf("la cuota quedó incrementada tras el fallo: %d", despues.FotosTomadas)
 	}
 	var fotos int64
-	if err := s.DB.Model(&Foto{}).Where("invitado_id = ?", inv.ID).Count(&fotos).Error; err != nil {
+	if err := s.DB.Model(&latent.Foto{}).Where("invitado_id = ?", inv.ID).Count(&fotos).Error; err != nil {
 		t.Fatal(err)
 	}
 	if fotos != 1 {
@@ -358,20 +360,20 @@ func TestGuardarFotoSQLCRevierteCuotaSiFallaInsercion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := Evento{Nombre: "Boda", CodigoAcceso: "ROLLBACK-SQLC", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: EstadoActivo, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Boda", CodigoAcceso: "ROLLBACK-SQLC", DisparoPorInvitado: 3, MaxInvitado: 10, Estado: latent.EstadoActivo, UsuarioID: 1}
 	crear(t, s.DB, &ev)
-	inv := Invitado{Nombre: "Rollback SQLC", Pin: "0427", EventoID: ev.ID}
+	inv := latent.Invitado{Nombre: "Rollback SQLC", Pin: "0427", EventoID: ev.ID}
 	crear(t, s.DB, &inv)
-	existente := Foto{UUID: "duplicada-sqlc", URLArchivo: "/archivos/existente.jpg", Sincronizado: true, EventoID: ev.ID, InvitadoID: inv.ID}
+	existente := latent.Foto{UUID: "duplicada-sqlc", URLArchivo: "/archivos/existente.jpg", Sincronizado: true, EventoID: ev.ID, InvitadoID: inv.ID}
 	crear(t, s.DB, &existente)
 
-	err = NuevoServicioFotos(NuevoRepositorioFotosSQLC(conexion)).Guardar(context.Background(), &Foto{
+	err = latent.NuevoServicioFotos(latent.NuevoRepositorioFotosSQLC(conexion)).Guardar(context.Background(), &latent.Foto{
 		UUID: existente.UUID, URLArchivo: "/archivos/repetida.jpg", Sincronizado: true, InvitadoID: inv.ID,
 	})
 	if err == nil {
 		t.Fatal("se esperaba un error por UUID duplicado")
 	}
-	var despues Invitado
+	var despues latent.Invitado
 	if err := s.DB.First(&despues, inv.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +381,7 @@ func TestGuardarFotoSQLCRevierteCuotaSiFallaInsercion(t *testing.T) {
 		t.Fatalf("la cuota quedó incrementada tras el fallo SQLC: %d", despues.FotosTomadas)
 	}
 	var fotos int64
-	if err := s.DB.Model(&Foto{}).Where("invitado_id = ?", inv.ID).Count(&fotos).Error; err != nil {
+	if err := s.DB.Model(&latent.Foto{}).Where("invitado_id = ?", inv.ID).Count(&fotos).Error; err != nil {
 		t.Fatal(err)
 	}
 	if fotos != 1 {
@@ -389,13 +391,13 @@ func TestGuardarFotoSQLCRevierteCuotaSiFallaInsercion(t *testing.T) {
 
 func TestRepositorioEventosSQLCConsultaYGuarda(t *testing.T) {
 	s := nuevoServidor(t)
-	ev := Evento{Nombre: "Evento SQLC", CodigoAcceso: "SQLC-TEST", DisparoPorInvitado: 3, MaxInvitado: 20, Estado: EstadoCreado, UsuarioID: 1}
+	ev := latent.Evento{Nombre: "Evento SQLC", CodigoAcceso: "SQLC-TEST", DisparoPorInvitado: 3, MaxInvitado: 20, Estado: latent.EstadoCreado, UsuarioID: 1}
 	crear(t, s.DB, &ev)
 	conexion, err := s.DB.DB()
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo := NuevoRepositorioEventosSQLC(NuevoRepositorioEventos(s.DB), conexion)
+	repo := latent.NuevoRepositorioEventosSQLC(latent.NuevoRepositorioEventos(s.DB), conexion)
 
 	encontrado, err := repo.Buscar(context.Background(), ev.ID)
 	if err != nil {
@@ -415,10 +417,10 @@ func TestRepositorioEventosSQLCConsultaYGuarda(t *testing.T) {
 	if verificado.Nombre != encontrado.Nombre {
 		t.Fatalf("no se guardaron los cambios: %+v", verificado)
 	}
-	if _, err := repo.Buscar(context.Background(), 999999); err != ErrEventoNoEncontrado {
+	if _, err := repo.Buscar(context.Background(), 999999); err != latent.ErrEventoNoEncontrado {
 		t.Fatalf("Buscar debía traducir fila ausente; recibió %v", err)
 	}
-	if err := repo.Guardar(context.Background(), &Evento{ID: 999999, Nombre: "ausente"}); err != ErrEventoNoEncontrado {
+	if err := repo.Guardar(context.Background(), &latent.Evento{ID: 999999, Nombre: "ausente"}); err != latent.ErrEventoNoEncontrado {
 		t.Fatalf("Guardar debía traducir cero filas; recibió %v", err)
 	}
 }
