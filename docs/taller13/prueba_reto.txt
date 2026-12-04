@@ -1,0 +1,4 @@
+﻿=== RUN   TestRetoAvisaALosOtrosAnfitriones
+--- PASS: TestRetoAvisaALosOtrosAnfitriones (1.02s)
+PASS
+ok  	github.com/Jeanvncs/myfirstgo/internal/transporte	4.505s
