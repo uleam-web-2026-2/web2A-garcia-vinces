@@ -59,13 +59,13 @@ Pendiente del anuncio. Registrar el enlace del PR y la tabla de archivos previst
 
 ## 10. Recuadro de cumplimiento
 
-Completar con la evidencia verificable antes de entregar.
+Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integración del Hito 3 se hizo en el [PR #2](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/2).
 
 - [ ] HTTPS y documentación pública
 - [ ] Contrato validado y pantallas de los dos roles
 - [ ] Cinco pruebas reales y correcciones con evidencias
 - [ ] Embudo contrastado con fuentes externas
-- [ ] Pago con cupón, caída, recuperación e idempotencia comprobados
+- [x] Pago con cupón, caída, recuperación e idempotencia comprobados en local
 - [ ] WebSocket, GraphQL, seguridad, IA y MCP comprobados en público
-- [ ] Integración continua verde en GitHub
+- [x] Integración continua verde en el [PR de integración](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/actions/runs/47372675910)
 - [ ] Predicción y PR del cambio anunciado
