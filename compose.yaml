@@ -1,35 +1,78 @@
 services:
   db:
     image: postgres:17-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-LatentDemo}
       POSTGRES_USER: ${POSTGRES_USER:-latent}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 15
 
-  api:
-    image: latent-api:compose
-    build:
-      context: ./servidor-pareja
-      dockerfile: Dockerfile
-    restart: unless-stopped
+  migrar:
+    image: latent-api:hito3
+    build: ./servidor-pareja
+    command: ["-migrate"]
     depends_on:
       db:
         condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-latent}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-LatentDemo}?sslmode=disable
+
+  permisos:
+    image: postgres:17-alpine
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-LatentDemo}
+      PGUSER: ${POSTGRES_USER:-latent}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Configura API_DB_PASSWORD}
+      PAGOS_DB_PASSWORD: ${PAGOS_DB_PASSWORD:?Configura PAGOS_DB_PASSWORD}
+    volumes:
+      - ./docs/hito3:/hito3:ro
+      - ./servidor-pareja/db/taller12/grants.sql:/permisos-api.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql -v ON_ERROR_STOP=1 -v api_clave="$$API_DB_PASSWORD" -v pagos_clave="$$PAGOS_DB_PASSWORD" -f /hito3/roles-local.sql
+        psql -v ON_ERROR_STOP=1 -v api_user=latent_api -f /permisos-api.sql -f /hito3/esquema.sql
+
+  api:
+    image: latent-api:hito3
+    build: ./servidor-pareja
+    depends_on:
+      permisos:
+        condition: service_completed_successfully
     ports:
       - "${PUERTO:-8081}:8081"
     environment:
       PUERTO: "8081"
-      DATABASE_URL: postgres://${POSTGRES_USER:-latent}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-LatentDemo}?sslmode=disable
-      CLAVE_FIRMA: ${CLAVE_FIRMA:?Configura CLAVE_FIRMA en .env}
+      DATABASE_URL: postgres://latent_api:${API_DB_PASSWORD}@db:5432/${POSTGRES_DB:-LatentDemo}?sslmode=disable
+      CLAVE_FIRMA: ${CLAVE_FIRMA:?Configura CLAVE_FIRMA}
       MODO_DEMO: ${MODO_DEMO:-true}
+      PAGOS_HABILITADOS: "true"
+      IA_PROVEEDOR: ${IA_PROVEEDOR:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELO: ${GEMINI_MODELO:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODELO: ${GROQ_MODELO:-}
+
+  pagos:
+    build: ./pagos
+    depends_on:
+      permisos:
+        condition: service_completed_successfully
+    ports:
+      - "${PUERTO_PAGOS:-8091}:8091"
+    environment:
+      DATABASE_URL: postgres://latent_pagos:${PAGOS_DB_PASSWORD}@db:5432/${POSTGRES_DB:-LatentDemo}?sslmode=disable
 
 volumes:
   postgres_data:

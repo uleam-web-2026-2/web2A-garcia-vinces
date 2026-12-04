@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Latent · Mis eventos</title>
+  <meta property="og:title" content="Latent">
+  <meta property="og:description" content="Organiza tu evento y reúne las fotos de tus invitados en un álbum.">
+  <meta property="og:image" content="./portada.png">
+  <link rel="stylesheet" href="estilos.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Latent</h1>
+    <p id="cupon" data-cupon hidden>Cupón LATENT10 · 10 % de descuento en el plan del evento.</p>
+    <p><a href="privacidad.html">Aviso de privacidad</a></p>
+    <form id="sesion">
+      <h2>Iniciar sesión</h2>
+      <label>Usuario <input name="usuario" autocomplete="username" required></label>
+      <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+    <form id="registro">
+      <h2>Crear cuenta de anfitrión</h2>
+      <label>Usuario <input name="usuario" minlength="3" maxlength="40" autocomplete="username" required></label>
+      <label>Contraseña <input name="clave" type="password" minlength="12" autocomplete="new-password" required></label>
+      <a href="privacidad.html">Aviso de privacidad</a>
+      <button>Registrarme</button>
+    </form>
+
+    <section id="invitacion">
+      <form id="unirse">
+        <h2>Entrar como invitado</h2>
+        <label>Código del evento <input name="codigo_acceso" required></label>
+        <label>Nombre <input name="nombre" required></label>
+        <label>PIN de cuatro dígitos <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" required></label>
+        <button>Unirme</button>
+      </form>
+      <form id="subir" hidden>
+        <h2>Álbum del evento</h2>
+        <label>Foto <input name="foto" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+        <button>Subir foto</button>
+        <button type="button" id="galeria">Consultar álbum</button>
+      </form>
+      <p id="estado-invitado" role="status"></p>
+      <ul id="album"></ul>
+    </section>
+
+    <section id="panel" hidden>
+      <h2>Mis eventos</h2>
+      <button type="button" id="salir">Cerrar sesión</button>
+      <form id="crear">
+        <h3>Crear evento</h3>
+        <label>Nombre <input name="nombre" maxlength="100" required></label>
+        <label>Fotos por invitado <input type="number" name="disparo_por_invitado" min="1" max="20" value="3" required></label>
+        <label>Cupo <input type="number" name="max_invitado" min="1" max="500" value="10" required></label>
+        <button>Crear evento</button>
+      </form>
+      <button type="button" id="actualizar">Actualizar eventos</button>
+      <ul id="eventos"></ul>
+      <section aria-labelledby="titulo-reportes">
+        <h3 id="titulo-reportes">Reportes</h3>
+        <button type="button" id="reporte">Ver eventos por estado</button>
+        <p id="resultado-reporte" role="status"></p>
+      </section>
+      <form id="descripcion">
+        <h3>Descripción para un álbum</h3>
+        <label>Tema del álbum <input name="tema" maxlength="100" required></label>
+        <button>Sugerir descripción</button>
+        <p id="resultado-ia" role="status"></p>
+      </form>
+    </section>
+    <p id="estado" role="status"></p>
+    <p id="aviso" role="status"></p>
+  </main>
+</body>
+</html>

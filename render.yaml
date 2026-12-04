@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: latent-hito3-api
+    runtime: docker
+    plan: free
+    region: virginia
+    rootDir: servidor-pareja
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /salud
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ORIGEN_CLIENTE
+        sync: false
+      - key: CLAVE_FIRMA
+        generateValue: true
+      - key: ANFITRION_USUARIO
+        sync: false
+      - key: ANFITRION_CLAVE
+        sync: false
+      - key: PAGOS_HABILITADOS
+        value: "true"
+      - key: IA_PROVEEDOR
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODELO
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODELO
+        sync: false
+
+  - type: web
+    name: latent-hito3-pagos
+    runtime: docker
+    plan: free
+    region: virginia
+    rootDir: pagos
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /salud
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+
+  - type: web
+    name: latent-hito3-cliente
+    runtime: static
+    buildCommand: cd cliente && node build.mjs
+    staticPublishPath: ./cliente/dist
+    envVars:
+      - key: API_PUBLICA
+        sync: false
+      - key: SITIO_PUBLICO
+        sync: false
+      - key: CLOUDFLARE_ANALYTICS_TOKEN
+        sync: false

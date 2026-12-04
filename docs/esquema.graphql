@@ -1,0 +1,14 @@
+type Query {
+  eventosPorEstado: [ConteoEstado!]!
+  participacionEvento(id: Int!): Participacion
+}
+
+type ConteoEstado {
+  estado: String!
+  cantidad: Int!
+}
+
+type Participacion {
+  invitados: Int!
+  fotos: Int!
+}

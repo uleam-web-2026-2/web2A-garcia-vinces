@@ -19,10 +19,17 @@ type persona struct {
 }
 
 type Avisos struct {
-	tokens  *sesion.Tokens
-	origen  string
-	mu      sync.Mutex
-	canales map[persona]map[chan latent.Aviso]struct{}
+	tokens          *sesion.Tokens
+	origen          string
+	soloPropietario bool
+	mu              sync.Mutex
+	canales         map[persona]map[chan latent.Aviso]struct{}
+}
+
+func NuevosAvisosPrivados(tokens *sesion.Tokens, origen string) *Avisos {
+	a := NuevosAvisos(tokens, origen)
+	a.soloPropietario = true
+	return a
 }
 
 func NuevosAvisos(tokens *sesion.Tokens, origen string) *Avisos {
@@ -54,6 +61,10 @@ func (a *Avisos) Enviar(usuarioID uint, aviso latent.Aviso) {
 }
 
 func (a *Avisos) EventoCreado(creadorID uint, aviso latent.Aviso) {
+	if a.soloPropietario {
+		a.Enviar(creadorID, aviso)
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for p, canales := range a.canales {
@@ -78,7 +89,10 @@ func (a *Avisos) Conectar(w http.ResponseWriter, r *http.Request) {
 		respuesta.Error(w, http.StatusUnauthorized, "sin_sesion", "falta un token válido")
 		return
 	}
-	if r.Header.Get("Origin") != a.origen {
+	sesion.IdentificarEnRegistro(r, s.UsuarioID)
+	// Los navegadores envían Origin. Un cliente de línea de comandos puede
+	// omitirlo y sigue necesitando un token válido.
+	if origen := r.Header.Get("Origin"); origen != "" && origen != a.origen {
 		respuesta.Error(w, http.StatusForbidden, "origen_no_permitido", "el origen no está autorizado")
 		return
 	}

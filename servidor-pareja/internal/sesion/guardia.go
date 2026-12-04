@@ -13,10 +13,32 @@ import (
 // contexto de la petición. Es propio de este paquete: nadie más puede
 // escribir ahí.
 type clave struct{}
+type claveRegistro struct{}
+
+func PrepararRegistro(r *http.Request) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), claveRegistro{}, new(uint)))
+}
+
+func IdentificarEnRegistro(r *http.Request, usuarioID uint) {
+	if id, ok := r.Context().Value(claveRegistro{}).(*uint); ok {
+		*id = usuarioID
+	}
+}
+
+func UsuarioDelRegistro(r *http.Request) uint {
+	if id, ok := r.Context().Value(claveRegistro{}).(*uint); ok {
+		return *id
+	}
+	return 0
+}
 
 // De devuelve la sesión que el guardia dejó en la petición.
 func De(r *http.Request) (Sesion, bool) {
-	s, ok := r.Context().Value(clave{}).(Sesion)
+	return DelContexto(r.Context())
+}
+
+func DelContexto(ctx context.Context) (Sesion, bool) {
+	s, ok := ctx.Value(clave{}).(Sesion)
 	return s, ok
 }
 
@@ -44,6 +66,7 @@ func (t *Tokens) Autenticar(siguiente http.Handler) http.Handler {
 			return
 		}
 		// Ya se sabe quién es: se anota en la petición y se sigue.
+		IdentificarEnRegistro(r, s.UsuarioID)
 		ctx := context.WithValue(r.Context(), clave{}, s)
 		siguiente.ServeHTTP(w, r.WithContext(ctx))
 	})

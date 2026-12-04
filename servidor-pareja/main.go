@@ -1,13 +1,20 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Jeanvncs/myfirstgo/internal/altas"
+	"github.com/Jeanvncs/myfirstgo/internal/asistente"
+	"github.com/Jeanvncs/myfirstgo/internal/cobros"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -20,9 +27,8 @@ import (
 	"github.com/Jeanvncs/myfirstgo/internal/transporte"
 )
 
-const origenFront = "http://localhost:5173"
-
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	migrate := flag.Bool("migrate", false, "crea o actualiza el esquema y termina")
 	reset := flag.Bool("reset", false, "borra las tablas y arranca con la base vacía")
 	flag.Parse()
@@ -30,7 +36,10 @@ func main() {
 		log.Fatal("-reset solo se permite junto con -migrate")
 	}
 
-	puerto := os.Getenv("PUERTO")
+	puerto := os.Getenv("PORT")
+	if puerto == "" {
+		puerto = os.Getenv("PUERTO")
+	}
 	if puerto == "" {
 		puerto = "8081"
 	}
@@ -60,6 +69,17 @@ func main() {
 		}
 		log.Println("migraciones completadas")
 		return
+	}
+
+	origenFront := os.Getenv("ORIGEN_CLIENTE")
+	if origenFront == "" && os.Getenv("RENDER") != "true" {
+		origenFront = "http://localhost:5173"
+	}
+	origen, err := url.Parse(origenFront)
+	if err != nil || origen.Hostname() == "" || origen.User != nil ||
+		origenFront != origen.Scheme+"://"+origen.Host || strings.Contains(origen.Host, "*") ||
+		(origen.Scheme != "https" && (origen.Scheme != "http" || os.Getenv("RENDER") == "true")) {
+		log.Fatal("ORIGEN_CLIENTE debe ser el origen completo del cliente, sin barra final; en Render debe usar HTTPS")
 	}
 
 	// El secreto con el que se firman los tokens. Nunca va escrito en el código.
@@ -108,18 +128,24 @@ func main() {
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         300,
 	}))
-	r.Use(middleware.RequestLogger(transporte.RegistroSeguro{LogFormatter: &middleware.DefaultLogFormatter{Logger: log.Default()}}))
+	r.Use(transporte.RegistroJSON)
 	// La IP viene de RemoteAddr, no de una cabecera manipulable por el cliente.
 	r.Use(middleware.ClientIPFromRemoteAddr)
+	if os.Getenv("RENDER") == "true" {
+		// Render termina TLS y entrega la petición desde su proxy local.
+		r.Use(middleware.ClientIPFromHeader("CF-Connecting-IP", "127.0.0.0/8", "::1/128"))
+	}
 
 	login := &sesion.Manejador{DB: db, Tokens: tokens}
 	// El límite es específico del login: cinco intentos por minuto y dirección IP.
 	r.With(httprate.LimitBy(5, time.Minute, porIP)).Post("/login", login.Login)
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+	salud := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"ok":true}` + "\n"))
-	})
+	}
+	r.Get("/salud", salud)
+	r.Get("/healthz", salud)
 	conexionSQL, err := db.DB()
 	if err != nil {
 		log.Fatal("no se pudo obtener la conexión SQL: ", err)
@@ -127,15 +153,53 @@ func main() {
 	repoEventosGORM := latent.NuevoRepositorioEventos(db)
 	repoEventos := latent.NuevoRepositorioEventosSQLC(repoEventosGORM, conexionSQL)
 	servicioEventos := latent.NuevoServicioEventos(repoEventos)
-	avisos := transporte.NuevosAvisos(tokens, origenFront)
+	avisos := transporte.NuevosAvisosPrivados(tokens, origenFront)
 	servicioEventos.AvisarCon(avisos)
+	if os.Getenv("PAGOS_HABILITADOS") == "true" {
+		planes := cobros.Nuevo(conexionSQL)
+		transporte.RutasPlanes(r, tokens, planes)
+		transporte.RutasAltas(r.With(httprate.LimitBy(15, time.Minute, porIP)), altas.Nuevo(conexionSQL))
+		go recibirPagos(planes, avisos)
+	}
 	r.Get("/ws", avisos.Conectar)
+	reportes, err := transporte.Reportes(servicioEventos)
+	if err != nil {
+		log.Fatal("no se pudo preparar GraphQL: ", err)
+	}
+	r.With(tokens.Autenticar, sesion.SoloRol(sesion.RolAnfitrion)).Post("/graphql", reportes)
+	r.Handle("/mcp", transporte.Herramientas(servicioEventos, tokens))
+	limiteIA := httprate.LimitBy(10, time.Hour, func(r *http.Request) (string, error) {
+		usuario, _ := sesion.De(r)
+		return strconv.FormatUint(uint64(usuario.UsuarioID), 10), nil
+	})
+	r.With(tokens.Autenticar, sesion.SoloRol(sesion.RolAnfitrion), limiteIA).
+		Post("/ia/descripcion", transporte.SugerirDescripcion(asistente.Nuevo(transporte.ModeloConfigurado())))
 	servicioFotos := latent.NuevoServicioFotos(latent.NuevoRepositorioFotosSQLC(conexionSQL))
 	(&latent.Manejador{DB: db, Tokens: tokens, Eventos: servicioEventos, Fotos: servicioFotos}).Rutas(r, tokens)
 
 	log.Println("Latent escuchando en :" + puerto)
 	server := &http.Server{Addr: ":" + puerto, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Fatal(server.ListenAndServe())
+}
+
+func recibirPagos(planes *cobros.Servicio, avisos *transporte.Avisos) {
+	reloj := time.NewTicker(time.Second)
+	defer reloj.Stop()
+	for range reloj.C {
+		for i := 0; i < 20; i++ {
+			ctx, cancelar := context.WithTimeout(context.Background(), 5*time.Second)
+			plan, usuario, err := planes.AplicarResultado(ctx)
+			cancelar()
+			if err != nil {
+				slog.Error("no se pudo aplicar el resultado de un pago")
+				break
+			}
+			if plan.ID == 0 {
+				break
+			}
+			avisos.Enviar(usuario, latent.Aviso{Tipo: "pago_resuelto", ID: plan.EventoID, Estado: plan.Estado})
+		}
+	}
 }
 
 func porIP(r *http.Request) (string, error) {
