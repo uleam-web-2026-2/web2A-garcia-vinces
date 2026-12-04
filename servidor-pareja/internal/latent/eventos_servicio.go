@@ -64,6 +64,18 @@ func (s *ServicioEventos) Listar(ctx context.Context, usuarioID uint) ([]Evento,
 	return s.repo.ListarDe(ctx, usuarioID)
 }
 
+func (s *ServicioEventos) Participacion(ctx context.Context, usuarioID, id uint) (int64, int64, error) {
+	if _, err := s.Obtener(ctx, usuarioID, id); err != nil {
+		return 0, 0, err
+	}
+	invitados, err := s.repo.ContarInvitados(ctx, id)
+	if err != nil {
+		return 0, 0, err
+	}
+	fotos, err := s.repo.ContarFotos(ctx, id)
+	return invitados, fotos, err
+}
+
 func (s *ServicioEventos) Obtener(ctx context.Context, usuarioID, id uint) (Evento, error) {
 	e, err := s.buscar(ctx, id)
 	if err != nil {
@@ -126,9 +138,7 @@ func (s *ServicioEventos) CambiarEstado(ctx context.Context, usuarioID, id uint,
 		return Evento{}, err
 	}
 	if s.avisos != nil {
-		s.avisos.Enviar(e.UsuarioID, Aviso{
-			Tipo: "estado_cambiado", ID: e.ID, Estado: e.Estado,
-		})
+		s.avisos.Enviar(e.UsuarioID, Aviso{Tipo: "estado_cambiado", ID: e.ID, Estado: e.Estado})
 	}
 	return e, nil
 }

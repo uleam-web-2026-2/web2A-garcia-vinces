@@ -146,3 +146,67 @@ El constructor de WebSocket del navegador no permite fijar `Authorization`. Por 
 ### D4 · Cómo sabe a quién avisar
 
 El rol de cada conexión sale del JWT que `Conectar` valida. Al guardar un evento nuevo, `ServicioEventos.Crear` comunica el ID del creador y el aviso. `Avisos.EventoCreado` selecciona las conexiones de los demás anfitriones. Así se cumple la exclusión del creador incluso en Latent, donde crear y administrar corresponden al mismo rol. El servicio de eventos solo conoce el hecho de negocio y el ID del creador. Si cambia el rol de alguien mientras su ventana sigue conectada, la conexión conserva el rol que traía su token al abrir. La nueva sesión debe usar un token emitido con el rol actualizado.
+
+## Hito 3
+
+### 1. Cola de pagos
+
+**Qué elegimos.** Una cola persistida en PostgreSQL, en las tablas `cola.cobros_solicitados` y `cola.cobros_resueltos`.
+
+**Qué descartamos.** Una llamada HTTP desde la API a pagos y un broker adicional para esta entrega.
+
+**Por qué.** Guardar el plan y la solicitud en la misma transacción permite aceptar el pago aunque el consumidor esté apagado. Cada servicio conserva su propio esquema de negocio.
+
+### 2. Cobros duplicados
+
+**Qué elegimos.** `solicitud_id` como clave primaria en `pagos.cobros`. Ante un duplicado se conserva y devuelve el resultado anterior.
+
+**Qué descartamos.** Una variable en memoria para recordar cobros.
+
+**Por qué.** La restricción de PostgreSQL sigue vigente si se reinicia el proceso o llegan dos mensajes concurrentes. El resultado y la retirada del mensaje se consolidan en una transacción.
+
+### 3. Transporte de avisos
+
+**Qué elegimos.** WebSocket autenticado para los avisos de cambio de estado del evento y de resolución del pago.
+
+**Qué descartamos.** Consultas periódicas y SSE para esta entrega.
+
+**Por qué.** La sesión abierta permite mostrar el aviso sin recargar y sin consultas en un intervalo fijo. El destinatario se decide a partir del ID del propietario.
+
+### 4. Reportes y REST
+
+**Qué elegimos.** GraphQL para el conteo por estado y la participación; REST para comandos y operaciones del evento.
+
+**Qué descartamos.** Migrar el contrato REST completo a GraphQL.
+
+**Por qué.** Los reportes sirven distintas proyecciones y se protegen con un límite de profundidad y de selecciones. Las rutas REST de Latent siguen expresando claramente los cambios de estado y sus errores.
+
+### 5. Plataforma del cliente
+
+**Qué elegimos.** Web estática, con API HTTPS separada.
+
+**Qué descartamos.** Distribuir un APK para el primer acceso.
+
+**Por qué.** Un invitado puede abrir el enlace directamente desde el navegador de su teléfono. El sitio también permite medir llegadas desde el enlace que se comparte.
+
+### 6. Pruebas de uso
+
+**Qué cambiamos.** Pendiente de las sesiones reales con P1 a P5 y de sus commits de corrección.
+
+**Por qué.** Los cambios de usabilidad se registrarán a partir de lo que ocurra en esas sesiones.
+
+### 7. Proveedores de IA
+
+**Qué elegimos.** Gemini y Groq se seleccionan con `IA_PROVEEDOR` detrás de la interfaz `Modelo`.
+
+**Qué descartamos.** Una clave en el navegador y una dependencia del proveedor en el flujo de eventos.
+
+**Por qué.** El servidor aplica el límite por usuario y puede ofrecer un mensaje claro si falla la sugerencia. Se envía únicamente el tema que escribe el anfitrión.
+
+### 8. Herramientas MCP
+
+**Qué elegimos.** Listar los eventos del anfitrión, consultar participación en un evento propio y cambiar el estado del evento.
+
+**Qué descartamos.** Exponer el PIN de invitados, las fotos, la administración de cuentas o la ejecución de SQL.
+
+**Por qué.** Las tres herramientas llaman al servicio de eventos y enlazan el trabajo con los permisos y los avisos existentes.

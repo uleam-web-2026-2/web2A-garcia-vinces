@@ -2,25 +2,26 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, hito3]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  pruebas:
+  go:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        modulo: [servidor-pareja, pagos]
+    defaults:
+      run:
+        working-directory: ${{ matrix.modulo }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v5
         with:
-          go-version: stable
-
-      - name: Verificación y pruebas
-        run: |
-          if [ -f go.mod ]; then
-            gofmt -l .
-            go vet ./...
-            go test ./...
-          else
-            echo "Aún no hay go.mod — el pipeline queda en espera (se activa como requisito en la semana 4)."
-          fi
+          go-version-file: ${{ matrix.modulo }}/go.mod
+          cache-dependency-path: ${{ matrix.modulo }}/go.sum
+      - run: go test ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

@@ -42,7 +42,8 @@ Desde la raíz, con la API arrancada, obtén un JWT de anfitrión con el login d
 ```powershell
 $api = 'http://localhost:8081'
 $token = Read-Host 'JWT de prueba de Bruno' -MaskInput
-$ws = @('-s','-i','-m','2','-H','Connection: Upgrade','-H','Upgrade: websocket','-H','Sec-WebSocket-Version: 13','-H','Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==')
+$wsKey = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(16))
+$ws = @('-s','-i','-m','2','-H','Connection: Upgrade','-H','Upgrade: websocket','-H','Sec-WebSocket-Version: 13','-H',("Sec-WebSocket-Key: " + $wsKey))
 curl.exe @ws -H 'Origin: http://localhost:5173' "$api/ws" | Out-File docs/taller13/ws_sin_token.txt -Encoding utf8
 curl.exe @ws -H 'Origin: http://malo.example' "$api/ws?token=$token" | Out-File docs/taller13/ws_otro_origen.txt -Encoding utf8
 curl.exe @ws -H 'Origin: http://localhost:5173' "$api/ws?token=$token" | Out-File docs/taller13/ws_permitido.txt -Encoding utf8

@@ -1,5 +1,5 @@
 # Etapa 1: compilar la API con Go.
-FROM golang:1.27.1 AS compilacion
+FROM golang:1.27.4 AS compilacion
 WORKDIR /src
 
 # Aprovecha la caché de Docker mientras las dependencias no cambien.

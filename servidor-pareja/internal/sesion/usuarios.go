@@ -1,15 +1,12 @@
 package sesion
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
-	"net/http"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
-
-	"github.com/Jeanvncs/myfirstgo/internal/respuesta"
 )
 
 // Los dos roles de Latent. El nombre de la constante empieza con Rol;
@@ -74,46 +71,16 @@ func guardarCuenta(db *gorm.DB, nombre, rol, clave string) error {
 	return db.Save(&u).Error
 }
 
-// Manejador tiene la única ruta de este paquete: iniciar sesión.
-type Manejador struct {
-	DB     *gorm.DB
-	Tokens *Tokens
+type repositorioCuentas struct{ db *gorm.DB }
+
+func NuevoRepositorioCuentas(db *gorm.DB) RepositorioCuentas { return repositorioCuentas{db: db} }
+
+func (r repositorioCuentas) Buscar(ctx context.Context, nombre string) (Usuario, error) {
+	var u Usuario
+	err := r.db.WithContext(ctx).Where("nombre = ?", nombre).Limit(1).Find(&u).Error
+	return u, err
 }
 
-// Login: POST /login con {"usuario": "...", "clave": "..."}.
-// 400 si el JSON está roto · 401 si no coincide · 200 con el token.
-func (m *Manejador) Login(w http.ResponseWriter, r *http.Request) {
-	var pedido struct {
-		Usuario string `json:"usuario"`
-		Clave   string `json:"clave"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&pedido); err != nil {
-		respuesta.Error(w, http.StatusBadRequest, "json_invalido",
-			"el cuerpo no es JSON válido")
-		return
-	}
-	// El mismo mensaje para «no existe» y para «contraseña incorrecta»:
-	// quien prueba nombres al azar no averigua cuáles existen.
-	const noCoincide = "usuario o contraseña incorrectos"
-	var u Usuario
-	err := m.DB.Where("nombre = ?", pedido.Usuario).Limit(1).Find(&u).Error
-	if err != nil {
-		respuesta.Error(w, http.StatusInternalServerError, "error_base",
-			"no se pudo leer")
-		return
-	}
-	// bcrypt compara la contraseña que llegó con el resumen guardado.
-	// Si el usuario no existe, u.ID es 0 y no hay nada que comparar.
-	if u.ID == 0 || bcrypt.CompareHashAndPassword(
-		[]byte(u.ClaveHash), []byte(pedido.Clave)) != nil {
-		respuesta.Error(w, http.StatusUnauthorized, "credenciales_invalidas", noCoincide)
-		return
-	}
-	token, err := m.Tokens.Emitir(u)
-	if err != nil {
-		respuesta.Error(w, http.StatusInternalServerError, "error_token",
-			"no se pudo emitir el token")
-		return
-	}
-	respuesta.Exito(w, http.StatusOK, map[string]string{"token": token})
+type RepositorioCuentas interface {
+	Buscar(context.Context, string) (Usuario, error)
 }

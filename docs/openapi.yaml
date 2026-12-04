@@ -11,6 +11,156 @@ servers:
   - url: http://localhost:8081
     description: Desarrollo local y demostración del Hito 2
 paths:
+  /salud:
+    get:
+      operationId: saludPublica
+      summary: Comprueba la disponibilidad de la API
+      security: []
+      responses:
+        '200':
+          description: API disponible
+        '400': { $ref: '#/components/responses/Error400' }
+  /registro:
+    post:
+      operationId: registrarAnfitrion
+      summary: Registra una cuenta de anfitrión
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuario, clave]
+              properties:
+                usuario: { type: string }
+                clave: { type: string }
+            example: {"usuario":"organizador","clave":"frase-local-de-ejemplo"}
+      responses:
+        '201':
+          description: Operación recibida correctamente
+        '400': { $ref: '#/components/responses/Error400' }
+        '422':
+          description: Datos fuera de los límites aceptados
+        '429':
+          description: Límite de solicitudes alcanzado
+  /embudo/llegada:
+    post:
+      operationId: guardarLlegada
+      summary: Registra la llegada desde una publicación
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visita, origen]
+              properties:
+                visita: { type: string }
+                origen: { type: string }
+            example: {"visita":"34ad20cb-74a9-43f0-b224-0d9d76b74ba5","origen":"instagram"}
+      responses:
+        '201':
+          description: Operación recibida correctamente
+        '400': { $ref: '#/components/responses/Error400' }
+        '422':
+          description: Datos fuera de los límites aceptados
+        '429':
+          description: Límite de solicitudes alcanzado
+  /graphql:
+    post:
+      operationId: ejecutarReporte
+      summary: Ejecuta un reporte GraphQL de la cuenta
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+                variables: { type: object }
+                operationName: { type: string }
+            example: {"query":"query { eventosPorEstado { estado cantidad } }"}
+      responses:
+        '200':
+          description: Operación recibida correctamente
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '422':
+          description: Datos fuera de los límites aceptados
+        '429':
+          description: Límite de solicitudes alcanzado
+  /ia/descripcion:
+    post:
+      operationId: sugerirDescripcion
+      summary: Sugiere una descripción para el álbum
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tema]
+              properties:
+                tema: { type: string }
+            example: {"tema":"Encuentro familiar"}
+      responses:
+        '200':
+          description: Operación recibida correctamente
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '422':
+          description: Datos fuera de los límites aceptados
+        '429':
+          description: Límite de solicitudes alcanzado
+  /eventos/{id}/pago:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: consultarPago
+      summary: Consulta el último pago de un evento propio
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Estado del pago
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+    post:
+      operationId: solicitarPago
+      summary: Solicita el pago simulado de un evento propio
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tarjeta]
+              properties:
+                tarjeta: { type: string }
+                cupon: { type: string }
+            example: {"tarjeta":"4242424242424242","cupon":"LATENT10"}
+      responses:
+        '202':
+          description: Operación recibida correctamente
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '422':
+          description: Datos fuera de los límites aceptados
+        '429':
+          description: Límite de solicitudes alcanzado
   /healthz:
     get:
       operationId: healthCheck
@@ -39,6 +189,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: {"usuario":"luis","clave":"luis-2026"}
       responses:
         '200':
           description: Inicio de sesión correcto
@@ -78,6 +229,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/EventoNuevo' }
+            example: {"nombre":"Reunión familiar","disparo_por_invitado":3,"max_invitado":10}
       responses:
         '201':
           description: Evento creado con código de acceso
@@ -99,6 +251,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/InvitadoNuevo' }
+            example: {"codigo_acceso":"EVT-ABC234","nombre":"Invitada","pin":"4829"}
       responses:
         '200':
           description: Invitado registrado y token emitido
@@ -136,6 +289,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/EventoNuevo' }
+            example: {"nombre":"Reunión familiar","disparo_por_invitado":3,"max_invitado":10}
       responses:
         '200':
           description: Evento actualizado
@@ -263,6 +417,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/FotoNueva' }
+            example: {"uuid":"75250404-9d78-48bd-a163-36c42c351a96","url_archivo":"https://latentejemplo.invalid/foto.jpg","invitado_id":1}
       responses:
         '201':
           description: Foto guardada y sincronizada
