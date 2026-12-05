@@ -2,7 +2,7 @@
 
 ## 1. Direcciones y acceso
 
-Pendiente completar con URLs públicas reales de API, pagos, cliente, MCP y contrato. En local la API usa el puerto 8081, pagos el 8091 y el cliente el 5173. Cliente: registro en `/#registro` y privacidad en `/privacidad.html`. El contrato se publica en `/api.html` del sitio. MCP se monta en la API en `/mcp`; su comprobación de salud usa `/salud` de esa dirección.
+Producción en Render: [cliente](https://latent-hito3-cliente.onrender.com/), [API y salud](https://latent-hito3-api.onrender.com/salud), [pagos y salud](https://latent-hito3-pagos.onrender.com/salud), [MCP](https://latent-hito3-api.onrender.com/mcp) y [contrato](https://latent-hito3-cliente.onrender.com/api.html). El cliente, el contrato y el aviso de privacidad respondieron HTTP 200. API y pagos devolvieron HTTP 200 con `{"ok":true}`. En local la API usa el puerto 8081, pagos el 8091 y el cliente el 5173. Cliente: registro en `/#registro` y privacidad en `/privacidad.html`. El contrato se publica en `/api.html` del sitio. MCP se monta en la API en `/mcp`; su comprobación de salud usa `/salud` de esa dirección.
 
 Para verificación local con modo demo: Luis y Eva son anfitriones distintos. Un invitado obtiene sesión con `POST /eventos/unirse` usando el código de un evento. En producción, configura cuentas de revisión ficticias, separadas de cuentas reales. El cambio de estado se hace con `PATCH /eventos/{id}` y `{"estado":"activo"}` sobre un evento creado de su anfitrión. El invitado no puede ejecutar ese PATCH.
 
@@ -61,7 +61,7 @@ Pendiente del anuncio. Registrar el enlace del PR y la tabla de archivos previst
 
 Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integración del Hito 3 se hizo en el [PR #2](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/2).
 
-- [ ] HTTPS y documentación pública
+- [x] HTTPS y documentación pública
 - [ ] Contrato validado y pantallas de los dos roles
 - [ ] Cinco pruebas reales y correcciones con evidencias
 - [ ] Embudo contrastado con fuentes externas
