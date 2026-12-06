@@ -518,7 +518,12 @@ document.querySelector("#descripcion").addEventListener("submit", async (e) => {
   try {
     const datos = Object.fromEntries(new FormData(e.currentTarget));
     const {descripcion} = await peticion("/ia/descripcion", token, datos);
-    salida.textContent = descripcion;
+    // Los proveedores a veces envuelven la respuesta en Markdown (por ejemplo, **texto**).
+    // La mostramos como texto plano porque esta vista no interpreta Markdown.
+    salida.textContent = descripcion.trim()
+      .replace(/(\*\*|__)([\s\S]*?)\1/g, "$2")
+      .replace(/^["“]([\s\S]*?)["”]$/, "$1")
+      .trim();
   } catch (error) {
     salida.textContent = mensaje(error);
   }
