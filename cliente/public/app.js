@@ -7,6 +7,25 @@ const estado = document.querySelector("#estado");
 const eventos = document.querySelector("#eventos");
 const actualizar = document.querySelector("#actualizar");
 const navegacionVistas = document.querySelector("#navegacion-vistas");
+document.querySelectorAll("[data-password-toggle]").forEach((boton) => {
+  boton.addEventListener("click", () => {
+    const entrada = boton.closest(".campo-clave").querySelector("input");
+    const mostrar = entrada.type === "password";
+    entrada.type = mostrar ? "text" : "password";
+    boton.setAttribute("aria-pressed", String(mostrar));
+    boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+  });
+});
+document.querySelector("#mostrar-registro").addEventListener("click", () => {
+  sesion.hidden = true;
+  registro.hidden = false;
+  estado.textContent = "";
+});
+document.querySelector("#mostrar-login").addEventListener("click", () => {
+  registro.hidden = true;
+  sesion.hidden = false;
+  estado.textContent = "";
+});
 const vistas = {
   anfitrion: document.querySelector("#vista-anfitrion"),
   invitado: document.querySelector("#vista-invitado"),
@@ -91,9 +110,78 @@ async function peticion(ruta, credencial, datos, metodo = datos ? "POST" : "GET"
 function mostrarEventos(lista) {
   eventos.replaceChildren(...lista.map((evento) => {
     const fila = document.createElement("li");
+    fila.className = "tarjeta-evento";
+    const encabezado = document.createElement("div");
+    encabezado.className = "encabezado-evento";
     const titulo = document.createElement("p");
-    titulo.textContent = `${evento.nombre} · ${evento.estado} · Código: ${evento.codigo_acceso}`;
+    titulo.className = "titulo-evento";
+    titulo.textContent = evento.nombre;
+    const estadoEvento = document.createElement("span");
+    estadoEvento.className = `insignia estado-${evento.estado}`;
+    estadoEvento.textContent = evento.estado;
+    encabezado.append(titulo, estadoEvento);
+
+    const resumen = document.createElement("div");
+    resumen.className = "resumen-evento";
+    const codigo = document.createElement("div");
+    codigo.className = "codigo-evento";
+    const etiquetaCodigo = document.createElement("span");
+    etiquetaCodigo.textContent = "CÓDIGO DE ACCESO";
+    const valorCodigo = document.createElement("strong");
+    valorCodigo.textContent = evento.codigo_acceso;
+    codigo.append(etiquetaCodigo, valorCodigo);
+    const compartir = document.createElement("button");
+    compartir.type = "button";
+    compartir.className = "compartir-evento";
+    compartir.textContent = "Compartir";
+    compartir.addEventListener("click", async () => {
+      const textoCompartir = `${evento.nombre} · Código de acceso: ${evento.codigo_acceso}\n${location.origin}`;
+      try {
+        if (navigator.share) await navigator.share({title: evento.nombre, text: textoCompartir, url: location.origin});
+        else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(textoCompartir);
+          compartir.textContent = "Código copiado";
+          setTimeout(() => { compartir.textContent = "Compartir"; }, 1800);
+        } else throw new Error("Tu navegador no permite compartir desde esta página.");
+      } catch (error) {
+        if (error.name !== "AbortError") estado.textContent = mensaje(error);
+      }
+    });
+    resumen.append(codigo, compartir);
+
+    const participacionEvento = document.createElement("div");
+    participacionEvento.className = "participacion-evento";
+    const capacidad = document.createElement("p");
+    capacidad.textContent = `Cupo para ${evento.max_invitado} invitados · ${evento.disparo_por_invitado} fotos por invitado`;
+    const verDetalle = document.createElement("button");
+    verDetalle.type = "button";
+    verDetalle.className = "ver-detalle";
+    verDetalle.textContent = "Ver detalle";
+    const detalleParticipacion = document.createElement("p");
+    detalleParticipacion.className = "detalle-participacion";
+    detalleParticipacion.hidden = true;
+    verDetalle.addEventListener("click", async () => {
+      verDetalle.disabled = true;
+      verDetalle.textContent = "Consultando…";
+      try {
+        const datos = await peticion("/graphql", token, {query: consultaParticipacion, variables: {id: evento.id}});
+        const participacion = datos?.participacionEvento;
+        if (!participacion) throw new Error("No pudimos consultar la participación.");
+        detalleParticipacion.textContent = `${participacion.invitados} de ${evento.max_invitado} invitados · ${participacion.fotos} fotos`;
+        detalleParticipacion.hidden = false;
+        verDetalle.textContent = "Actualizar detalle";
+      } catch (error) {
+        detalleParticipacion.textContent = mensaje(error);
+        detalleParticipacion.hidden = false;
+        verDetalle.textContent = "Reintentar";
+      } finally {
+        verDetalle.disabled = false;
+      }
+    });
+    participacionEvento.append(capacidad, verDetalle, detalleParticipacion);
+
     const gestionar = document.createElement("details");
+    gestionar.className = "gestionar-evento";
     gestionar.innerHTML = '<summary>Gestionar evento</summary><form><label>Nombre <input name="nombre" maxlength="100" required></label><label>Fotos por invitado <input name="disparo_por_invitado" type="number" min="1" max="20" required></label><label>Cupo <input name="max_invitado" type="number" min="1" max="500" required></label><button>Guardar cambios</button></form><div></div>';
     const formulario = gestionar.querySelector("form");
     formulario.hidden = evento.estado !== "creado";
@@ -121,18 +209,21 @@ function mostrarEventos(lista) {
       });
       opciones.append(eliminar);
     }
-    const participacion = document.createElement("button");
-    participacion.textContent = "Consultar participación";
-    participacion.addEventListener("click", () => consultarReporte(consultaParticipacion, { id: evento.id }));
+    const pagoPlegable = document.createElement("details");
+    pagoPlegable.className = "pago-plegable";
+    pagoPlegable.innerHTML = '<summary>Pago de prueba</summary>';
     const pago = document.createElement("form");
-    pago.innerHTML = '<strong>Pago de prueba</strong><label>Tarjeta de simulación <select name="tarjeta"><option value="4242424242424242">Aprobada (4242)</option><option value="4000000000000002">Rechazada (0002)</option></select></label><label>Cupón <input name="cupon" maxlength="40"></label><button>Solicitar pago</button>';
+    pago.className = "form-pago";
+    pago.innerHTML = '<label>Tarjeta de simulación <select name="tarjeta"><option value="4242424242424242">Aprobada (4242)</option><option value="4000000000000002">Rechazada (0002)</option></select></label><label>Cupón <input name="cupon" maxlength="40" placeholder="Código de cupón"><small>Se valida al solicitar el pago.</small></label><div class="acciones-pago"><button>Solicitar pago</button></div>';
     if (cuponVisible) pago.elements.cupon.value = "LATENT10";
     const resultado = document.createElement("p");
     resultado.setAttribute("role", "status");
     const actualizarPago = document.createElement("button");
     actualizarPago.type = "button";
-    actualizarPago.textContent = "Consultar estado del pago";
+    actualizarPago.className = "consultar-pago";
+    actualizarPago.textContent = "Ver estado del pago";
     actualizarPago.addEventListener("click", () => gestionarPago(evento.id, resultado));
+    pago.querySelector(".acciones-pago").append(actualizarPago);
     pago.addEventListener("submit", async (e) => {
       e.preventDefault();
       pago.querySelector("button").disabled = true;
@@ -142,7 +233,8 @@ function mostrarEventos(lista) {
         pago.querySelector("button").disabled = false;
       }
     });
-    fila.append(titulo, gestionar, participacion, pago, actualizarPago, resultado);
+    pagoPlegable.append(pago, resultado);
+    fila.append(encabezado, resumen, participacionEvento, gestionar, pagoPlegable);
     return fila;
   }));
   estado.textContent = lista.length ? "" : "Todavía no tienes eventos.";
@@ -282,6 +374,8 @@ registro.addEventListener("submit", async (e) => {
     await peticion("/registro", "", {...datos, visita});
     sesion.elements.usuario.value = datos.usuario;
     registro.reset();
+    registro.hidden = true;
+    sesion.hidden = false;
     estado.textContent = "Ya puedes iniciar sesión con tu cuenta.";
   } catch (error) {
     estado.textContent = mensaje(error);
@@ -292,6 +386,38 @@ const unirse = document.querySelector("#unirse");
 const subir = document.querySelector("#subir");
 const estadoInvitado = document.querySelector("#estado-invitado");
 let invitado;
+
+const fotoDispositivo = subir.elements.foto;
+const fotoCamara = subir.elements.foto_camara;
+const vistaPrevia = document.querySelector("#vista-previa");
+const textoVisor = document.querySelector("#texto-visor");
+let urlPrevia = "";
+
+function mostrarPrevia(foto) {
+  if (urlPrevia) URL.revokeObjectURL(urlPrevia);
+  urlPrevia = "";
+  if (!foto) {
+    vistaPrevia.hidden = true;
+    vistaPrevia.removeAttribute("src");
+    textoVisor.hidden = false;
+    return;
+  }
+  urlPrevia = URL.createObjectURL(foto);
+  vistaPrevia.src = urlPrevia;
+  vistaPrevia.hidden = false;
+  textoVisor.hidden = true;
+}
+
+fotoDispositivo.addEventListener("change", () => {
+  if (fotoDispositivo.files.length) fotoCamara.value = "";
+  mostrarPrevia(fotoDispositivo.files[0] || fotoCamara.files[0]);
+});
+fotoCamara.addEventListener("change", () => {
+  if (fotoCamara.files.length) fotoDispositivo.value = "";
+  mostrarPrevia(fotoCamara.files[0] || fotoDispositivo.files[0]);
+});
+document.querySelector("#tomar-foto").addEventListener("click", () => fotoCamara.click());
+document.querySelector("#elegir-foto").addEventListener("click", () => fotoDispositivo.click());
 
 unirse.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -309,7 +435,7 @@ unirse.addEventListener("submit", async (e) => {
 
 subir.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const foto = subir.elements.foto.files[0];
+  const foto = fotoDispositivo.files[0] || fotoCamara.files[0];
   if (!foto || foto.size > 3 * 1024 * 1024) {
     estadoInvitado.textContent = "Elige una imagen de hasta 3 MiB.";
     return;
@@ -321,6 +447,7 @@ subir.addEventListener("submit", async (e) => {
     try {
       await peticion("/fotos", invitado.token, {uuid: crypto.randomUUID(), url_archivo: lector.result, invitado_id: invitado.invitado.id});
       subir.reset();
+      mostrarPrevia(null);
       estadoInvitado.textContent = "Foto guardada.";
     } catch (error) {
       estadoInvitado.textContent = mensaje(error);
