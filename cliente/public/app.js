@@ -6,8 +6,26 @@ const crear = document.querySelector("#crear");
 const estado = document.querySelector("#estado");
 const eventos = document.querySelector("#eventos");
 const actualizar = document.querySelector("#actualizar");
+const navegacionVistas = document.querySelector("#navegacion-vistas");
+const vistas = {
+  anfitrion: document.querySelector("#vista-anfitrion"),
+  invitado: document.querySelector("#vista-invitado"),
+};
 let token = "";
 let socket;
+
+navegacionVistas.addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-vista]");
+  if (!boton) return;
+
+  const vistaActiva = boton.dataset.vista;
+  for (const [nombre, vista] of Object.entries(vistas)) {
+    vista.hidden = nombre !== vistaActiva;
+  }
+  for (const opcion of navegacionVistas.querySelectorAll("[data-vista]")) {
+    opcion.setAttribute("aria-pressed", String(opcion === boton));
+  }
+});
 
 const cuponVisible = new URLSearchParams(location.search).has("ref");
 document.querySelector("#cupon").hidden = !cuponVisible;
