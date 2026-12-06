@@ -5,9 +5,9 @@
 | Comprobación | Resultado y referencia |
 | --- | --- |
 | Integración | [PR #2 fusionado en main](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/2) y [GitHub Actions](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/actions/runs/47372675910). |
-| Pagos | En Docker, la API siguió activa con pagos apagado. La solicitud quedó pendiente y se aprobó por USD 13,50 con LATENT10 al reanudar el servicio. La prueba Go comprueba la idempotencia. |
+| Pagos | En la repetición local con Docker, la API devolvió `ok: true` con pagos detenido. La solicitud con `LATENT10` quedó pendiente y, tras reanudar el contenedor, pasó a aprobada por USD 13,50. Pagos volvió a responder en `/salud`. La prueba Go comprueba la idempotencia. |
 | WebSocket, GraphQL y MCP | Las pruebas Go locales pasaron. Cubren avisos privados, permisos de reportes y herramientas MCP. |
-| IA | Se verificó la respuesta controlada cuando falta el proveedor. Pendiente una respuesta real de Gemini y de Groq. |
+| IA | En Render, Gemini (`gemini-3.1-flash-lite`) generó una descripción para «Reencuentro familiar de prueba» y Groq (`openai/gpt-oss-20b`) devolvió «Primer contacto con el mar» para un álbum de playa. En local se verificó el mensaje controlado cuando falta un proveedor. |
 | HTTPS | Cliente, contrato y aviso de privacidad respondieron HTTP 200 en Render. API y pagos devolvieron HTTP 200 con `{"ok":true}`. El preflight de GraphQL reconoció el origen del cliente. `/eventos`, `/mcp` y `/ws` devolvieron HTTP 401 sin sesión. |
 
 Las capturas reales van en [capturas/](capturas/README.md), las métricas de publicación en [red_social/](red_social/README.md) y las sesiones P1–P5 en [pruebas/](pruebas/guion.md). Capturen los resultados sin mostrar credenciales ni datos de participantes.
