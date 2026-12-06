@@ -61,7 +61,14 @@ async function peticion(ruta, credencial, datos, metodo = datos ? "POST" : "GET"
     throw new Error(errores[codigo] || detalle || mensajes[respuesta.status] || "No pudimos completar la operación.");
   }
   if (respuesta.status === 204) return;
-  return (await respuesta.json()).datos;
+  const cuerpo = await respuesta.json();
+  if (ruta === "/graphql") {
+    if (cuerpo.errors?.length) {
+      throw new Error(cuerpo.errors.map(({message: detalle}) => detalle).join(" · ") || "No pudimos consultar ese reporte.");
+    }
+    return cuerpo.data;
+  }
+  return cuerpo.datos;
 }
 
 function mostrarEventos(lista) {
