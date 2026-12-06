@@ -59,13 +59,17 @@ Pendiente del anuncio. Registrar el enlace del PR y la tabla de archivos previst
 
 ## 10. Recuadro de cumplimiento
 
-Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integración del Hito 3 se hizo en el [PR #2](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/2).
+Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integración inicial quedó en el [PR #2](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/2). La actualización del cliente y la corrección de la vista de invitado quedaron en los [PR #3](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/3) y [PR #4](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/4). El [PR #5](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/5) registra las pruebas de IA y recuperación de pagos.
 
 - [x] HTTPS y documentación pública
-- [ ] Contrato validado y pantallas de los dos roles
+- [x] Contrato público validado contra el archivo del repositorio
+- [ ] Capturas en Render de las pantallas de anfitrión e invitado
 - [ ] Cinco pruebas reales y correcciones con evidencias
 - [ ] Embudo contrastado con fuentes externas
 - [x] Pago con cupón, caída, recuperación e idempotencia comprobados en local
-- [ ] WebSocket, GraphQL, seguridad, IA y MCP comprobados en público
+- [x] Gemini y Groq respondieron desde el cliente en Render
+- [x] En Render, `/eventos`, `/ws` y `/mcp` rechazan solicitudes sin sesión
+- [ ] Capturas del WebSocket y del reporte GraphQL con cuentas de revisión en Render
+- [ ] Acción MCP autorizada y su aviso en Render
 - [x] Integración continua verde en el [PR de integración](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/actions/runs/47372675910)
 - [ ] Predicción y PR del cambio anunciado
