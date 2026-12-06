@@ -3,17 +3,16 @@ package transporte
 import (
 	"encoding/json"
 	"errors"
-	"github.com/Jeanvncs/myfirstgo/internal/latent"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
-
-	"github.com/Jeanvncs/myfirstgo/internal/sesion"
-
+	"github.com/Jeanvncs/myfirstgo/internal/latent"
 	"github.com/Jeanvncs/myfirstgo/internal/respuesta"
+	"github.com/Jeanvncs/myfirstgo/internal/sesion"
+	"github.com/go-chi/chi/v5"
 )
 
 type EventosHTTP struct {
@@ -169,6 +168,11 @@ func (m *EventosHTTP) crearFoto(w http.ResponseWriter, r *http.Request) {
 			respuesta.Error(w, http.StatusInternalServerError, "error_base", "No se pudo guardar")
 		}
 		return
+	}
+	if err := m.Eventos.NotificarFotoSubida(r.Context(), foto.EventoID); err != nil {
+		// La foto ya quedó guardada; un fallo del aviso no debe convertir una
+		// carga exitosa en error ni provocar que el invitado la reenvíe.
+		slog.Warn("no se pudo avisar al anfitrión sobre una foto", "evento_id", foto.EventoID, "error", err)
 	}
 	respuesta.Exito(w, http.StatusCreated, foto)
 }

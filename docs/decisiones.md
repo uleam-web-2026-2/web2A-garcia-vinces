@@ -167,7 +167,7 @@ El rol de cada conexión sale del JWT que `Conectar` valida. Al guardar un event
 
 ### 3. Transporte de avisos
 
-**Qué elegimos.** WebSocket autenticado para los avisos de cambio de estado del evento y de resolución del pago.
+**Qué elegimos.** WebSocket autenticado para los avisos de cambio de estado del evento, resolución del pago y nuevas fotos. Al llegar una foto, el cliente anfitrión consulta la participación por GraphQL para actualizar el contador sin recargar.
 
 **Qué descartamos.** Consultas periódicas y SSE para esta entrega.
 

@@ -63,7 +63,7 @@ Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integr
 
 - [x] HTTPS y documentación pública
 - [x] Contrato público validado contra el archivo del repositorio
-- [ ] Capturas en Render de las pantallas de anfitrión e invitado
+- [x] Capturas en Render de las pantallas iniciales de anfitrión e invitado; ver [capturas](hito3/capturas/README.md)
 - [ ] Cinco pruebas reales y correcciones con evidencias
 - [ ] Embudo contrastado con fuentes externas
 - [x] Pago con cupón, caída, recuperación e idempotencia comprobados en local
