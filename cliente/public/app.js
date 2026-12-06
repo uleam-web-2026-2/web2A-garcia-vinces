@@ -361,7 +361,7 @@ document.querySelector("#salir").addEventListener("click", () => {
   crear.reset();
   panel.hidden = true;
   sesion.hidden = false;
-  registro.hidden = false;
+  registro.hidden = true;
   estado.textContent = "Sesión cerrada.";
 });
 
