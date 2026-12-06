@@ -31,7 +31,6 @@ const cuponVisible = new URLSearchParams(location.search).has("ref");
 document.querySelector("#cupon").hidden = !cuponVisible;
 const origen = new URLSearchParams(location.search).get("ref") || "";
 const registro = document.querySelector("#registro");
-const invitacion = document.querySelector("#invitacion");
 const visita = origen ? sessionStorage.getItem("latent-visita") || crypto.randomUUID() : "";
 let llegada = Promise.resolve();
 if (visita) {
@@ -231,7 +230,6 @@ sesion.addEventListener("submit", async (e) => {
     sesion.reset();
     sesion.hidden = true;
     registro.hidden = true;
-    invitacion.hidden = true;
     panel.hidden = false;
     mostrarEventos(lista);
   } catch (error) {
@@ -272,7 +270,6 @@ document.querySelector("#salir").addEventListener("click", () => {
   panel.hidden = true;
   sesion.hidden = false;
   registro.hidden = false;
-  invitacion.hidden = false;
   estado.textContent = "Sesión cerrada.";
 });
 
