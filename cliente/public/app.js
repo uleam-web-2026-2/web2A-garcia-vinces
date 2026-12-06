@@ -31,14 +31,34 @@ async function peticion(ruta, credencial, datos, metodo = datos ? "POST" : "GET"
     body: datos ? JSON.stringify(datos) : undefined,
   });
   if (!respuesta.ok) {
-    throw new Error({
+    let codigo = "";
+    let detalle = "";
+    try {
+      const cuerpo = await respuesta.json();
+      codigo = cuerpo.error?.codigo || "";
+      detalle = cuerpo.error?.mensaje || "";
+    } catch {
+      // Algunas respuestas de error no incluyen JSON.
+    }
+    const errores = {
+      no_autenticado: "La sesión venció o se cerró. Vuelve a entrar al evento con el código y tu PIN.",
+      rol_no_permitido: ruta === "/fotos"
+        ? "Para subir una foto debes entrar como invitado, no con la cuenta de anfitrión."
+        : "Tu rol no permite realizar esta operación.",
+      invitado_no_coincide: "La sesión no corresponde a este invitado. Vuelve a entrar al evento.",
+      evento_no_activo: "El anfitrión todavía no ha activado el evento; aún no se pueden subir fotos.",
+      limite_alcanzado: "Ya alcanzaste el límite de fotos para este evento.",
+      foto_no_pertenece: "Esta foto pertenece a otra sesión de invitado.",
+    };
+    const mensajes = {
       401: "Revisa tus datos o vuelve a iniciar sesión.",
       403: "Tu cuenta no tiene permiso para realizar esta operación.",
       404: "No encontramos lo que solicitaste.",
       409: "Ya existe un registro o la operación está en curso.",
       422: "Revisa los datos del evento.",
       429: "Espera un momento e inténtalo de nuevo.",
-    }[respuesta.status] || "No pudimos completar la operación.");
+    };
+    throw new Error(errores[codigo] || detalle || mensajes[respuesta.status] || "No pudimos completar la operación.");
   }
   if (respuesta.status === 204) return;
   return (await respuesta.json()).datos;
