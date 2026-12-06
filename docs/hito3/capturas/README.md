@@ -2,9 +2,20 @@
 
 Guarda una captura real por flujo de la demostración. Usa cuentas ficticias de revisión y omite contraseñas, claves de proveedores y tokens.
 
-- Producto abierto desde la red y cifras del embudo en las tres fuentes.
-- Pago con descuento y estado del evento. Recuperación del pago después de apagar y volver a encender el servicio.
-- Aviso del evento en la cuenta autorizada y otra cuenta conectada sin ese aviso.
-- Pantalla de reportes y consulta GraphQL.
-- Sugerencia generada, mensaje cuando falla el proveedor y acción por MCP con su aviso.
+## Capturas guardadas
+
+- `01-producto-desplegado.jpg`: vista pública de invitado en Render.
+- `02-anfitrion-inicio.jpg`: vista pública de anfitrión en Render, sin iniciar sesión.
+- `03-api-salud.jpg`: `/salud` de la API, respuesta `{"ok":true}`.
+- `04-pagos-salud.jpg`: `/salud` de pagos, respuesta `{"ok":true}`.
+
+Las dos primeras capturas documentan las pantallas iniciales; no muestran una sesión autenticada ni un flujo funcional completado.
+
+## Evidencias funcionales pendientes
+
+- Producto abierto desde la red y cifras del embudo en las tres fuentes para el mismo período.
+- Pago con descuento y estado del evento; recuperación del pago después de detener y reanudar el servicio.
+- Aviso del evento en la cuenta autorizada y ausencia del aviso en otra cuenta conectada.
+- Pantalla de reportes y consulta GraphQL autenticada.
+- Sugerencia generada, mensaje cuando falla el proveedor y acción autorizada por MCP con su aviso.
 - Cambio anunciado, cuando el docente lo publique y el equipo lo implemente.
