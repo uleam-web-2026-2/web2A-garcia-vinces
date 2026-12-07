@@ -136,7 +136,21 @@ summary { color: var(--texto-suave); font-size: .9rem; font-weight: 620; cursor:
 .estado-pago[data-estado="procesando"]::before, .estado-pago[data-estado="pendiente"]::before { color: #e3bb6a; }
 .estado-pago[data-estado="aprobado"]::before { color: var(--verde); }
 .estado-pago[data-estado="rechazado"]::before, .estado-pago[data-estado="error"]::before { color: var(--rojo); }
+.estado-pago[data-estado="vencido"]::before, .estado-pago[data-estado="cancelado"]::before { color: var(--rojo); }
 .estado-pago[data-estado="aprobado"], .estado-pago[data-estado="rechazado"], .estado-pago[data-estado="error"], .estado-pago[data-estado="procesando"] { padding: .7rem .85rem; border: 1px solid var(--borde-suave); border-radius: .75rem; background: var(--superficie-tarjeta); }
+.estado-pago[data-estado="vencido"], .estado-pago[data-estado="cancelado"] { padding: .7rem .85rem; border: 1px solid #713c42; border-radius: .75rem; background: #24191e; color: #ffc0bc; }
+.workspace-business { display: grid; gap: 1.2rem; }
+.pagos-negocio { display: grid; gap: 1rem; }
+#pagos-pendientes { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+.pago-negocio-item { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--borde); border-radius: 1rem; background: linear-gradient(145deg, #19161d, #131115 75%); }
+.pago-negocio-item h3, .pago-negocio-item p { margin: 0; }
+.pago-negocio-item > div { display: grid; gap: .45rem; }
+.pago-negocio-item small { color: var(--texto-suave); }
+.confirmar-pago-negocio { display: grid; gap: .7rem; margin: 0; padding: .85rem; border: 1px solid var(--borde-suave); border-radius: .8rem; background: var(--superficie-tarjeta); }
+.confirmar-pago-negocio > button { justify-self: start; }
+.confirmar-pago-negocio label { display: grid; gap: .35rem; }
+.estado-confirmacion { min-height: 1.2em; margin: 0; color: var(--texto-suave); font-size: .82rem; }
+.pago-negocio-vacio { padding: 1rem; border: 1px dashed var(--borde-suave); border-radius: .8rem; color: var(--texto-suave); }
 .insights-grid { margin-top: .2rem; }
 .seccion-reportes { display: grid; gap: .65rem; }
 .seccion-reportes .texto-ayuda { margin: -.3rem 0 0; }

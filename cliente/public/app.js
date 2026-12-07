@@ -7,6 +7,8 @@ const estado = document.querySelector("#estado");
 const eventos = document.querySelector("#eventos");
 const actualizar = document.querySelector("#actualizar");
 const navegacionVistas = document.querySelector("#navegacion-vistas");
+const sesionNegocio = document.querySelector("#sesion-negocio");
+const panelNegocio = document.querySelector("#panel-negocio");
 document.querySelectorAll("[data-password-toggle]").forEach((boton) => {
   boton.addEventListener("click", () => {
     const entrada = boton.closest(".campo-clave").querySelector("input");
@@ -29,8 +31,10 @@ document.querySelector("#mostrar-login").addEventListener("click", () => {
 const vistas = {
   anfitrion: document.querySelector("#vista-anfitrion"),
   invitado: document.querySelector("#vista-invitado"),
+  negocio: document.querySelector("#vista-negocio"),
 };
 let token = "";
+let tokenNegocio = "";
 let socket;
 
 navegacionVistas.addEventListener("click", (evento) => {
@@ -90,7 +94,9 @@ async function peticion(ruta, credencial, datos, metodo = datos ? "POST" : "GET"
       401: "Revisa tus datos o vuelve a iniciar sesión.",
       403: "Tu cuenta no tiene permiso para realizar esta operación.",
       404: "No encontramos lo que solicitaste.",
-      409: "Ya existe un registro o la operación está en curso.",
+      409: ruta.includes("/pago")
+        ? "El pago venció, ya fue confirmado o el evento está cancelado. Actualiza el estado antes de continuar."
+        : "Ya existe un registro o la operación está en curso.",
       422: "Revisa los datos del evento.",
       429: "Espera un momento e inténtalo de nuevo.",
     };
@@ -139,28 +145,44 @@ async function copiarTexto(texto) {
 function configurarSimulacionPago(formulario, eventoId, salidaEstado) {
   const escenario = formulario.elements.resultado_simulacion;
   const numero = formulario.elements.numero_prueba;
+  const medio = formulario.elements.medio_pago;
+  const camposTarjeta = formulario.querySelector("[data-campos-tarjeta]");
+  const campoCupon = formulario.querySelector("[data-campo-cupon]");
   const actualizarNumero = () => { numero.value = numerosTarjetaPrueba[escenario.value]; };
+  const actualizarMedio = () => {
+    const usaTarjeta = medio.value === "tarjeta";
+    camposTarjeta.hidden = !usaTarjeta;
+    campoCupon.hidden = !usaTarjeta;
+    for (const entrada of camposTarjeta.querySelectorAll("input, select")) entrada.required = usaTarjeta;
+  };
   escenario.addEventListener("change", actualizarNumero);
+  medio.addEventListener("change", actualizarMedio);
   actualizarNumero();
+  actualizarMedio();
   formulario.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const resultadoSimulacion = formulario.elements.resultado_simulacion.value;
-    const motivo = resultadoSimulacion === "fondos_insuficientes" ? "fondos insuficientes" : resultadoSimulacion === "rechazada" ? "rechazo simulado" : "";
-    motivoPagoPorEvento.set(String(eventoId), motivo);
-    await solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, resultadoSimulacion);
+    const metodo = medio.value;
+    const datos = {medio_pago: metodo};
+    if (metodo === "tarjeta") {
+      const resultadoSimulacion = escenario.value;
+      const motivo = resultadoSimulacion === "fondos_insuficientes" ? "fondos insuficientes" : resultadoSimulacion === "rechazada" ? "rechazo simulado" : "";
+      motivoPagoPorEvento.set(String(eventoId), motivo);
+      datos.resultado_simulacion = resultadoSimulacion;
+      datos.cupon = formulario.elements.cupon.value.trim();
+    }
+    await solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, datos);
   });
 
   const estadoActual = formulario.querySelector("[data-consultar-pago]");
   estadoActual.addEventListener("click", () => gestionarPago(eventoId, salidaEstado));
 }
 
-async function solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, resultadoSimulacion) {
+async function solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, datos) {
   const enviar = formulario.querySelector("[data-enviar-pago]");
   enviar.disabled = true;
-  mostrarEstadoPago(salidaEstado, "procesando", "Procesando pago de prueba…");
+  mostrarEstadoPago(salidaEstado, "procesando", "Registrando la solicitud de pago…");
   try {
-    const cupon = formulario.elements.cupon.value.trim();
-    await gestionarPago(eventoId, salidaEstado, {resultado_simulacion: resultadoSimulacion, cupon});
+    await gestionarPago(eventoId, salidaEstado, datos);
   } finally {
     enviar.disabled = false;
   }
@@ -289,7 +311,15 @@ function mostrarEventos(lista) {
       <div class="checkout-fields">
       <p class="sobrelinea">FINALIZAR PAGO</p>
       <p class="etiqueta-modo-prueba"><span aria-hidden="true">●</span> MODO PRUEBA · No se realizan cargos reales</p>
-      <label>Tarjeta de simulación
+      <label>Medio de pago
+        <select name="medio_pago">
+          <option value="tarjeta">Tarjeta simulada</option>
+          <option value="efectivo">Efectivo</option>
+          <option value="deuna">DeUna</option>
+        </select>
+      </label>
+      <div data-campos-tarjeta>
+      <label>Resultado de simulación
         <select name="resultado_simulacion">
           <option value="aprobada">Aprobada (4242)</option>
           <option value="rechazada">Rechazada (0002)</option>
@@ -309,7 +339,8 @@ function mostrarEventos(lista) {
         </label>
       </div>
       <small class="aviso-datos-prueba">Datos ficticios solo para la demostración; no se guardan ni se envían.</small>
-      <label>Cupón
+      </div>
+      <label data-campo-cupon>Cupón
         <input name="cupon" maxlength="40" placeholder="Código de cupón">
         <small>Se valida al solicitar el pago.</small>
       </label>
@@ -356,22 +387,30 @@ async function operarEvento(id, metodo, datos) {
 }
 
 async function gestionarPago(id, salida, datos) {
-	 mostrarEstadoPago(salida, datos ? "procesando" : "pendiente", datos ? "Procesando pago de prueba…" : "Consultando el estado del pago…");
+  mostrarEstadoPago(salida, datos ? "procesando" : "pendiente", datos ? "Procesando la solicitud…" : "Consultando el estado del pago…");
   try {
-		let pago = await peticion(`/eventos/${id}/pago`, token, datos);
-		if (datos && pago.estado === "pendiente") {
-			for (let intento = 0; intento < 8 && pago.estado === "pendiente"; intento += 1) {
-				await new Promise((resolver) => setTimeout(resolver, 800));
-				pago = await peticion(`/eventos/${id}/pago`, token);
-			}
-		}
-		const estadoPago = pago.estado === "aprobado" ? "aprobado" : pago.estado === "rechazado" ? "rechazado" : "pendiente";
-		const motivo = motivoPagoPorEvento.get(String(id));
-		const detalle = estadoPago === "rechazado" && motivo ? ` · ${motivo}` : "";
-		const monto = pago.total_centavos == null ? "" : ` · USD ${(pago.total_centavos / 100).toFixed(2)}`;
-		const texto = pago.estado === "sin_pago" ? "Aún no hay un pago para este evento."
-			: `Pago ${pago.estado}${detalle}${estadoPago === "aprobado" ? monto : ""}`;
-		mostrarEstadoPago(salida, estadoPago, texto);
+    let pago = await peticion(`/eventos/${id}/pago`, token, datos);
+    if (datos && pago.estado === "pendiente") {
+      for (let intento = 0; intento < 8 && pago.estado === "pendiente"; intento += 1) {
+        await new Promise((resolver) => setTimeout(resolver, 800));
+        pago = await peticion(`/eventos/${id}/pago`, token);
+      }
+    }
+    const estadosVisuales = {pendiente: "pendiente", por_confirmar: "pendiente", aprobado: "aprobado", rechazado: "rechazado", vencido: "vencido", cancelado: "cancelado", procesando: "procesando"};
+    const estadoPago = estadosVisuales[pago.estado] || "pendiente";
+    const motivo = motivoPagoPorEvento.get(String(id));
+    const detalle = estadoPago === "rechazado" && motivo ? ` · ${motivo}` : "";
+    const monto = pago.total_centavos == null ? "" : ` · USD ${(pago.total_centavos / 100).toFixed(2)}`;
+    const vencimiento = pago.vence_en ? ` · Vence ${new Date(pago.vence_en).toLocaleString()}` : "";
+    const texto = pago.estado === "sin_pago" ? "Aún no hay un pago para este evento."
+      : pago.estado === "por_confirmar" && pago.medio_pago === "efectivo" ? `Pago en efectivo pendiente de confirmación por negocio${vencimiento}.`
+        : pago.estado === "por_confirmar" && pago.medio_pago === "deuna" ? `Pago DeUna pendiente de confirmación · Referencia ${pago.referencia}${vencimiento}.`
+          : pago.estado === "vencido" ? "Pago vencido. Ya puedes volver a solicitarlo."
+            : pago.estado === "cancelado" ? "Pago cancelado junto con el evento. No puede confirmarse después."
+              : pago.estado === "aprobado" ? `Pago aprobado${monto}.`
+                : pago.estado === "rechazado" ? `Pago rechazado${detalle}.`
+                  : `Pago ${pago.estado}.`;
+    mostrarEstadoPago(salida, estadoPago, texto);
   } catch (error) {
 		mostrarEstadoPago(salida, "error", mensaje(error));
   }
@@ -450,6 +489,12 @@ function recibirAvisos(credencial) {
         salida.textContent = `Evento ${id} · nueva foto · ${participacion.invitados} invitados · ${participacion.fotos} fotos`;
       }
     }
+    if (tipo === "pago_resuelto" || tipo === "estado_cambiado" && estado === "cancelado") {
+      const tarjeta = [...eventos.querySelectorAll(".tarjeta-evento")]
+        .find((elemento) => elemento.dataset.eventoId === String(id));
+      const estadoPago = tarjeta?.querySelector(".estado-pago");
+      if (estadoPago) await gestionarPago(id, estadoPago);
+    }
   };
 }
 
@@ -464,6 +509,88 @@ async function cargarEventos() {
     if (token === credencial) estado.textContent = mensaje(error);
   } finally {
     actualizar.disabled = false;
+  }
+}
+
+const pagosPendientes = document.querySelector("#pagos-pendientes");
+const estadoNegocio = document.querySelector("#estado-negocio");
+
+function mostrarPagosPendientes(lista) {
+  pagosPendientes.replaceChildren();
+  if (!lista.length) {
+    const vacio = document.createElement("li");
+    vacio.className = "pago-negocio-vacio";
+    vacio.textContent = "No hay pagos pendientes de confirmación.";
+    pagosPendientes.append(vacio);
+    return;
+  }
+  for (const pago of lista) {
+    const elemento = document.createElement("li");
+    elemento.className = "pago-negocio-item";
+    const resumen = document.createElement("div");
+    const titulo = document.createElement("h3");
+    titulo.textContent = pago.evento_nombre || `Evento ${pago.evento_id}`;
+    const metodo = document.createElement("p");
+    metodo.textContent = `Pago ${pago.medio_pago === "deuna" ? "DeUna" : "en efectivo"}`;
+    const referencia = document.createElement("p");
+    referencia.textContent = pago.medio_pago === "deuna" ? `Referencia: ${pago.referencia}` : "Confirma cuando recibas el efectivo; no requiere comprobante.";
+    const vence = document.createElement("small");
+    vence.textContent = pago.vence_en ? `Vence ${new Date(pago.vence_en).toLocaleString()}` : "";
+    resumen.append(titulo, metodo, referencia, vence);
+
+    const formulario = document.createElement("form");
+    formulario.className = "confirmar-pago-negocio";
+    if (pago.medio_pago === "deuna") {
+      const etiqueta = document.createElement("label");
+      etiqueta.textContent = "Número de comprobante";
+      const comprobante = document.createElement("input");
+      comprobante.name = "comprobante";
+      comprobante.minLength = 4;
+      comprobante.maxLength = 80;
+      comprobante.required = true;
+      etiqueta.append(comprobante);
+      formulario.append(etiqueta);
+    }
+    const confirmar = document.createElement("button");
+    confirmar.type = "submit";
+    confirmar.textContent = "Confirmar pago recibido";
+    const resultado = document.createElement("p");
+    resultado.className = "estado-confirmacion";
+    resultado.setAttribute("role", "status");
+    formulario.append(confirmar, resultado);
+    formulario.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      confirmar.disabled = true;
+      resultado.textContent = "Confirmando…";
+      try {
+        const comprobante = formulario.elements.comprobante?.value.trim() || "";
+        await peticion(`/eventos/${pago.evento_id}/pago/confirmar`, tokenNegocio, {comprobante});
+        resultado.textContent = "Pago confirmado.";
+        await cargarPagosPendientes();
+      } catch (error) {
+        resultado.textContent = mensaje(error);
+      } finally {
+        confirmar.disabled = false;
+      }
+    });
+    elemento.append(resumen, formulario);
+    pagosPendientes.append(elemento);
+  }
+}
+
+async function cargarPagosPendientes() {
+  const credencial = tokenNegocio;
+  document.querySelector("#actualizar-pendientes").disabled = true;
+  estadoNegocio.textContent = "Consultando pagos pendientes…";
+  try {
+    const lista = await peticion("/pagos/pendientes", credencial);
+    if (tokenNegocio !== credencial) return;
+    mostrarPagosPendientes(lista);
+    estadoNegocio.textContent = "";
+  } catch (error) {
+    if (tokenNegocio === credencial) estadoNegocio.textContent = mensaje(error);
+  } finally {
+    document.querySelector("#actualizar-pendientes").disabled = false;
   }
 }
 
@@ -491,6 +618,34 @@ sesion.addEventListener("submit", async (e) => {
   } finally {
     sesion.querySelector('button[type="submit"]').disabled = false;
   }
+});
+
+sesionNegocio.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const boton = sesionNegocio.querySelector('button[type="submit"]');
+  boton.disabled = true;
+  estadoNegocio.textContent = "Iniciando sesión…";
+  try {
+    const acceso = await peticion("/login", "", Object.fromEntries(new FormData(sesionNegocio)));
+    tokenNegocio = acceso.token;
+    sesionNegocio.reset();
+    sesionNegocio.hidden = true;
+    panelNegocio.hidden = false;
+    await cargarPagosPendientes();
+  } catch (error) {
+    estadoNegocio.textContent = mensaje(error);
+  } finally {
+    boton.disabled = false;
+  }
+});
+
+document.querySelector("#actualizar-pendientes").addEventListener("click", cargarPagosPendientes);
+document.querySelector("#salir-negocio").addEventListener("click", () => {
+  tokenNegocio = "";
+  pagosPendientes.replaceChildren();
+  panelNegocio.hidden = true;
+  sesionNegocio.hidden = false;
+  estadoNegocio.textContent = "Sesión cerrada.";
 });
 
 crear.addEventListener("submit", async (e) => {

@@ -22,12 +22,33 @@ CREATE TABLE IF NOT EXISTS public.planes_evento (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  evento_id bigint NOT NULL REFERENCES public.eventos(id) ON DELETE RESTRICT,
  anfitrion_id bigint NOT NULL,
- estado text NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','aprobado','rechazado')),
+ estado text NOT NULL DEFAULT 'pendiente',
  total_centavos integer CHECK (total_centavos >= 0),
- creado_en timestamptz NOT NULL DEFAULT now()
+ creado_en timestamptz NOT NULL DEFAULT now(),
+ medio_pago text NOT NULL DEFAULT 'tarjeta',
+ referencia text,
+ vence_en timestamptz,
+ comprobante text,
+ confirmado_por bigint REFERENCES public.cuentas(id),
+ confirmado_en timestamptz
 );
-CREATE UNIQUE INDEX IF NOT EXISTS plan_evento_vigente ON public.planes_evento (evento_id)
- WHERE estado IN ('pendiente','aprobado');
+
+-- Migración aditiva para bases que ya tienen la tabla antigua.
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS medio_pago text NOT NULL DEFAULT 'tarjeta';
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS referencia text;
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS vence_en timestamptz;
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS comprobante text;
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS confirmado_por bigint REFERENCES public.cuentas(id);
+ALTER TABLE public.planes_evento ADD COLUMN IF NOT EXISTS confirmado_en timestamptz;
+ALTER TABLE public.planes_evento DROP CONSTRAINT IF EXISTS planes_evento_estado_check;
+ALTER TABLE public.planes_evento ADD CONSTRAINT planes_evento_estado_check
+ CHECK (estado IN ('pendiente','por_confirmar','aprobado','rechazado','vencido','cancelado'));
+ALTER TABLE public.planes_evento DROP CONSTRAINT IF EXISTS planes_evento_medio_pago_check;
+ALTER TABLE public.planes_evento ADD CONSTRAINT planes_evento_medio_pago_check
+ CHECK (medio_pago IN ('tarjeta','efectivo','deuna'));
+DROP INDEX IF EXISTS public.plan_evento_vigente;
+CREATE UNIQUE INDEX plan_evento_vigente ON public.planes_evento (evento_id)
+ WHERE estado IN ('pendiente','por_confirmar','aprobado');
 
 CREATE TABLE IF NOT EXISTS cola.cobros_solicitados (
  id bigint PRIMARY KEY,

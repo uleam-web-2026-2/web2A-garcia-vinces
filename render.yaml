@@ -18,6 +18,10 @@ services:
         sync: false
       - key: ANFITRION_CLAVE
         sync: false
+      - key: NEGOCIO_USUARIO
+        sync: false
+      - key: NEGOCIO_CLAVE
+        sync: false
       - key: PAGOS_HABILITADOS
         value: "true"
       - key: IA_PROVEEDOR

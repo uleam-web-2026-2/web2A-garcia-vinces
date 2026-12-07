@@ -19,6 +19,12 @@ func (s *ServicioEventos) AvisarCon(avisos Avisador) {
 	s.avisos = avisos
 }
 
+// ConCanceladorPago permite coordinar en una transacción el evento y sus
+// pagos pendientes cuando se solicita cancelar.
+func (s *ServicioEventos) ConCanceladorPago(cancelar func(context.Context, uint, uint) (Evento, error)) {
+	s.cancelarConPagos = cancelar
+}
+
 // NotificarFotoSubida avisa al anfitrión del evento después de persistir una
 // foto. El aviso no incluye datos ni la URL privada de la imagen.
 func (s *ServicioEventos) NotificarFotoSubida(ctx context.Context, eventoID uint) error {

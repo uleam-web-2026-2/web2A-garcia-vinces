@@ -21,8 +21,9 @@ var (
 // ServicioEventos contiene las reglas del negocio de la entidad principal.
 // No conoce HTTP ni los detalles de GORM.
 type ServicioEventos struct {
-	repo   RepositorioEventos
-	avisos Avisador
+	repo             RepositorioEventos
+	avisos           Avisador
+	cancelarConPagos func(context.Context, uint, uint) (Evento, error)
 }
 
 func NuevoServicioEventos(repo RepositorioEventos) *ServicioEventos {
@@ -128,6 +129,16 @@ func (s *ServicioEventos) CambiarEstado(ctx context.Context, usuarioID, id uint,
 	}
 	if !puedeTransicionar(e.Estado, siguiente) {
 		return Evento{}, fmt.Errorf("%w: de %s no se puede pasar a %s", ErrTransicion, e.Estado, siguiente)
+	}
+	if siguiente == EstadoCancelado && s.cancelarConPagos != nil {
+		e, err = s.cancelarConPagos(ctx, usuarioID, id)
+		if err != nil {
+			return Evento{}, err
+		}
+		if s.avisos != nil {
+			s.avisos.Enviar(e.UsuarioID, Aviso{Tipo: "estado_cambiado", ID: e.ID, Estado: e.Estado})
+		}
+		return e, nil
 	}
 	e.Estado = siguiente
 	if siguiente == EstadoFinalizado {
