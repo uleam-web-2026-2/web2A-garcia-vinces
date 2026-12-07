@@ -51,7 +51,7 @@ MCP: `listar_mis_eventos` con `{}`, `ver_resumen_evento` con `{"id":1}` y `cambi
 
 ## 8. El embudo
 
-Fuente interna: `public.embudo`. Pendientes la fecha y el enlace de la publicación y las métricas reales de Cloudflare Web Analytics, la red social y PostgreSQL. Documentar las tres para el mismo intervalo.
+Fuente interna: `public.embudo`. [Publicación de TikTok](https://vt.tiktok.com/ZSs3ku7v2/) del 6 de diciembre de 2026 y [captura con el corte inicial de Neon](hito3/red_social/README.md). Pendiente contrastar el alcance y los clics de TikTok con Cloudflare y PostgreSQL para el mismo intervalo.
 
 ## 9. El cambio anunciado
 
