@@ -14,10 +14,13 @@ Alcance: solo criterios 8 y 9 de «Hito 3 · Servidor · El cambio del cliente»
 | `servidor-pareja/internal/transporte/eventos_http.go` | Conectar la cancelación existente del evento con la anulación del pago pendiente, sin permitir que una confirmación posterior cambie el evento cancelado. |
 | `servidor-pareja/internal/latent/eventos_servicio.go` | Mantener las reglas de transición de eventos y coordinar de forma segura la transición a cancelado con la regla de pagos pendientes. |
 | `servidor-pareja/internal/sesion/usuarios.go` | Incorporar, si el contrato confirma que es un rol separado, la identidad de negocio usada para confirmar pagos en efectivo; no ampliar permisos de anfitrión o invitado. |
+| `servidor-pareja/.env.example` y `.env.compose.example` | Documentar las variables opcionales de la cuenta de negocio sin poner credenciales reales en el repositorio. |
+| `render.yaml` | Declarar las variables de configuración de la cuenta de negocio para que el servicio desplegado pueda habilitar la confirmación con ese rol cuando se configuren sus secretos. |
 | `servidor-pareja/main.go` | Conectar el servicio de pagos y sus rutas con el flujo existente de eventos, manteniendo el API principal como dueño de estas reglas. |
 | `servidor-pareja/internal/cobros/servicio_criterios_test.go` | Añadir pruebas de negocio con nombres `TestCriterio8...` y `TestCriterio9...` para confirmación, vencimiento sin esperar dos horas, reintento, duplicados, cancelación y resultado tardío. |
 | `servidor-pareja/internal/transporte/planes_criterios_test.go` | Añadir pruebas HTTP del rol autorizado, rechazo del rol incorrecto, estados y código 409; conservar intactas las pruebas que ya existen. |
 | `docs/hito3/esquema.sql` | Documentar los campos/estados persistidos que hagan falta para distinguir medio de pago, confirmación y vencimiento, con restricciones compatibles con los pagos existentes. |
+| `docs/hito3/despliegue.md` | Explicar la aplicación segura de la migración aditiva antes de publicar el API; no ejecutar reinicios destructivos de la base. |
 | `docs/openapi.yaml` | Documentar los contratos, roles, errores y respuestas de las operaciones nuevas o modificadas. |
 | `docs/api.html` | Regenerar la referencia visible de la API para que coincida con OpenAPI, si forma parte del flujo de documentación del proyecto. |
 | `cliente/public/app.js` | Reflejar la solicitud, confirmación, cancelación y vencimiento del pago en la interfaz, incluida la respuesta 409, sin enviar datos de tarjeta reales. |
