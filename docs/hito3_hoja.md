@@ -71,8 +71,8 @@ Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integr
 - [x] En Render, `/eventos`, `/ws` y `/mcp` rechazan solicitudes sin sesión
 - [x] Evidencia en Render del contador actualizado por WebSocket sin refrescar; ver captura 08
 - [x] Evidencia del reporte GraphQL; ver captura 09
-- [ ] Prueba de que el aviso WebSocket llega solo a la cuenta propietaria del evento
+- [x] En Render, el aviso WebSocket llegó al propietario mientras la segunda cuenta permaneció conectada sin recibirlo durante 3 segundos
 - [x] Acción MCP autorizada en Render y rechazo al invitado; ver capturas 16–17
-- [ ] Aviso WebSocket generado por la acción MCP y recibido por el anfitrión
+- [x] En Render, `cambiar_estado_evento` por MCP generó el aviso `estado_cambiado` para el propietario del evento de revisión
 - [x] Integración continua verde en el [PR de integración](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/actions/runs/47372675910)
 - [ ] Predicción y PR del cambio anunciado
