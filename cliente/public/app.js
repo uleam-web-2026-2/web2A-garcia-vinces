@@ -107,6 +107,65 @@ async function peticion(ruta, credencial, datos, metodo = datos ? "POST" : "GET"
   return cuerpo.datos;
 }
 
+const motivoPagoPorEvento = new Map();
+const numerosTarjetaPrueba = {
+  aprobada: "4242 4242 4242 4242",
+  rechazada: "4000 0000 0000 0002",
+  fondos_insuficientes: "4000 0000 0000 9995",
+};
+
+function mostrarEstadoPago(salida, estadoPago, texto) {
+  salida.dataset.estado = estadoPago;
+  salida.textContent = texto;
+}
+
+async function copiarTexto(texto) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(texto);
+    return;
+  }
+  const auxiliar = document.createElement("textarea");
+  auxiliar.value = texto;
+  auxiliar.setAttribute("readonly", "");
+  auxiliar.style.position = "fixed";
+  auxiliar.style.opacity = "0";
+  document.body.append(auxiliar);
+  auxiliar.select();
+  const copiado = document.execCommand("copy");
+  auxiliar.remove();
+  if (!copiado) throw new Error("No pudimos copiar el código. Selecciónalo y cópialo manualmente.");
+}
+
+function configurarSimulacionPago(formulario, eventoId, salidaEstado) {
+  const escenario = formulario.elements.resultado_simulacion;
+  const numero = formulario.elements.numero_prueba;
+  const actualizarNumero = () => { numero.value = numerosTarjetaPrueba[escenario.value]; };
+  escenario.addEventListener("change", actualizarNumero);
+  actualizarNumero();
+  formulario.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const resultadoSimulacion = formulario.elements.resultado_simulacion.value;
+    const motivo = resultadoSimulacion === "fondos_insuficientes" ? "fondos insuficientes" : resultadoSimulacion === "rechazada" ? "rechazo simulado" : "";
+    motivoPagoPorEvento.set(String(eventoId), motivo);
+    await solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, resultadoSimulacion);
+  });
+
+  const estadoActual = formulario.querySelector("[data-consultar-pago]");
+  estadoActual.addEventListener("click", () => gestionarPago(eventoId, salidaEstado));
+}
+
+async function solicitarPagoDesdeFormulario(formulario, eventoId, salidaEstado, resultadoSimulacion) {
+  const enviar = formulario.querySelector("[data-enviar-pago]");
+  enviar.disabled = true;
+  mostrarEstadoPago(salidaEstado, "procesando", "Procesando pago de prueba…");
+  try {
+    const cupon = formulario.elements.cupon.value.trim();
+    await gestionarPago(eventoId, salidaEstado, {resultado_simulacion: resultadoSimulacion, cupon});
+  } finally {
+    enviar.disabled = false;
+  }
+}
+
 function mostrarEventos(lista) {
   eventos.replaceChildren(...lista.map((evento) => {
     const fila = document.createElement("li");
@@ -131,7 +190,31 @@ function mostrarEventos(lista) {
     etiquetaCodigo.textContent = "CÓDIGO DE ACCESO";
     const valorCodigo = document.createElement("strong");
     valorCodigo.textContent = evento.codigo_acceso;
-    codigo.append(etiquetaCodigo, valorCodigo);
+    const codigoContenido = document.createElement("div");
+    codigoContenido.className = "codigo-contenido";
+    const copiarCodigo = document.createElement("button");
+    copiarCodigo.type = "button";
+    copiarCodigo.className = "copiar-codigo";
+    copiarCodigo.setAttribute("aria-label", "Copiar código de acceso");
+    copiarCodigo.title = "Copiar código de acceso";
+    copiarCodigo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="7" width="12" height="14" rx="2"/><path d="M16 7V5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h3"/></svg>';
+    copiarCodigo.addEventListener("click", async () => {
+      try {
+        await copiarTexto(evento.codigo_acceso);
+        copiarCodigo.classList.add("copiado");
+        copiarCodigo.setAttribute("aria-label", "Código copiado");
+        copiarCodigo.title = "Código copiado";
+        setTimeout(() => {
+          copiarCodigo.classList.remove("copiado");
+          copiarCodigo.setAttribute("aria-label", "Copiar código de acceso");
+          copiarCodigo.title = "Copiar código de acceso";
+        }, 1600);
+      } catch (error) {
+        estado.textContent = mensaje(error);
+      }
+    });
+    codigoContenido.append(valorCodigo, copiarCodigo);
+    codigo.append(etiquetaCodigo, codigoContenido);
     const compartir = document.createElement("button");
     compartir.type = "button";
     compartir.className = "compartir-evento";
@@ -201,27 +284,62 @@ function mostrarEventos(lista) {
     pagoPlegable.innerHTML = '<summary>Pago de prueba</summary>';
     const pago = document.createElement("form");
     pago.className = "form-pago";
-    pago.innerHTML = '<label>Tarjeta de simulación <select name="tarjeta"><option value="4242424242424242">Aprobada (4242)</option><option value="4000000000000002">Rechazada (0002)</option></select></label><label>Cupón <input name="cupon" maxlength="40" placeholder="Código de cupón"><small>Se valida al solicitar el pago.</small></label><div class="acciones-pago"><button>Solicitar pago</button></div>';
+    pago.innerHTML = `
+      <div class="checkout-form">
+      <div class="checkout-fields">
+      <p class="sobrelinea">FINALIZAR PAGO</p>
+      <p class="etiqueta-modo-prueba"><span aria-hidden="true">●</span> MODO PRUEBA · No se realizan cargos reales</p>
+      <label>Tarjeta de simulación
+        <select name="resultado_simulacion">
+          <option value="aprobada">Aprobada (4242)</option>
+          <option value="rechazada">Rechazada (0002)</option>
+          <option value="fondos_insuficientes">Fondos insuficientes</option>
+        </select>
+      </label>
+      <label>Número de tarjeta de prueba
+        <input name="numero_prueba" type="text" readonly aria-describedby="ayuda-numero-prueba">
+        <small id="ayuda-numero-prueba">Solo demostración local; este número no se envía a la API.</small>
+      </label>
+      <div class="campos-tarjeta-prueba">
+        <label>Vencimiento
+          <input name="vencimiento_prueba" type="text" value="12/30" inputmode="numeric" maxlength="5" placeholder="MM/AA" autocomplete="off" required>
+        </label>
+        <label>Código de seguridad
+          <input name="cvv_prueba" type="password" value="123" inputmode="numeric" maxlength="4" placeholder="•••" autocomplete="off" required>
+        </label>
+      </div>
+      <small class="aviso-datos-prueba">Datos ficticios solo para la demostración; no se guardan ni se envían.</small>
+      <label>Cupón
+        <input name="cupon" maxlength="40" placeholder="Código de cupón">
+        <small>Se valida al solicitar el pago.</small>
+      </label>
+      </div>
+      <aside class="checkout-summary" aria-label="Resumen del pago">
+        <p class="sobrelinea">RESUMEN</p>
+        <strong class="checkout-event-name"></strong>
+        <p>El pago se procesa en modo de prueba. No se realizan cargos reales.</p>
+        <span class="checkout-status">Evento · ${evento.estado}</span>
+      </aside>
+      </div>
+      <div class="acciones-pago">
+        <button type="submit" data-enviar-pago>Solicitar pago</button>
+        <button type="button" class="consultar-pago" data-consultar-pago>Ver estado del pago</button>
+      </div>
+      `;
+    pago.querySelector(".checkout-event-name").textContent = evento.nombre;
     if (cuponVisible) pago.elements.cupon.value = "LATENT10";
     const resultado = document.createElement("p");
+    resultado.className = "estado-pago";
     resultado.setAttribute("role", "status");
-    const actualizarPago = document.createElement("button");
-    actualizarPago.type = "button";
-    actualizarPago.className = "consultar-pago";
-    actualizarPago.textContent = "Ver estado del pago";
-    actualizarPago.addEventListener("click", () => gestionarPago(evento.id, resultado));
-    pago.querySelector(".acciones-pago").append(actualizarPago);
-    pago.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      pago.querySelector("button").disabled = true;
-      try {
-        await gestionarPago(evento.id, resultado, Object.fromEntries(new FormData(pago)));
-      } finally {
-        pago.querySelector("button").disabled = false;
-      }
-    });
+    configurarSimulacionPago(pago, evento.id, resultado);
     pagoPlegable.append(pago, resultado);
-    fila.append(encabezado, resumen, participacionEvento, gestionar, pagoPlegable);
+    const eventoResumen = document.createElement("div");
+    eventoResumen.className = "event-primary";
+    eventoResumen.append(encabezado, resumen, participacionEvento);
+    const eventoAcciones = document.createElement("div");
+    eventoAcciones.className = "event-actions";
+    eventoAcciones.append(gestionar, pagoPlegable);
+    fila.append(eventoResumen, eventoAcciones);
     return fila;
   }));
   estado.textContent = lista.length ? "" : "Todavía no tienes eventos.";
@@ -238,13 +356,24 @@ async function operarEvento(id, metodo, datos) {
 }
 
 async function gestionarPago(id, salida, datos) {
-  salida.textContent = "Consultando pago…";
+	 mostrarEstadoPago(salida, datos ? "procesando" : "pendiente", datos ? "Procesando pago de prueba…" : "Consultando el estado del pago…");
   try {
-    const pago = await peticion(`/eventos/${id}/pago`, token, datos);
-    const monto = pago.total_centavos === null ? "" : ` · USD ${(pago.total_centavos / 100).toFixed(2)}`;
-    salida.textContent = `Pago ${pago.estado}${monto}`;
+		let pago = await peticion(`/eventos/${id}/pago`, token, datos);
+		if (datos && pago.estado === "pendiente") {
+			for (let intento = 0; intento < 8 && pago.estado === "pendiente"; intento += 1) {
+				await new Promise((resolver) => setTimeout(resolver, 800));
+				pago = await peticion(`/eventos/${id}/pago`, token);
+			}
+		}
+		const estadoPago = pago.estado === "aprobado" ? "aprobado" : pago.estado === "rechazado" ? "rechazado" : "pendiente";
+		const motivo = motivoPagoPorEvento.get(String(id));
+		const detalle = estadoPago === "rechazado" && motivo ? ` · ${motivo}` : "";
+		const monto = pago.total_centavos == null ? "" : ` · USD ${(pago.total_centavos / 100).toFixed(2)}`;
+		const texto = pago.estado === "sin_pago" ? "Aún no hay un pago para este evento."
+			: `Pago ${pago.estado}${detalle}${estadoPago === "aprobado" ? monto : ""}`;
+		mostrarEstadoPago(salida, estadoPago, texto);
   } catch (error) {
-    salida.textContent = mensaje(error);
+		mostrarEstadoPago(salida, "error", mensaje(error));
   }
 }
 
@@ -344,7 +473,7 @@ function mensaje(error) {
 
 sesion.addEventListener("submit", async (e) => {
   e.preventDefault();
-  sesion.querySelector("button").disabled = true;
+  sesion.querySelector('button[type="submit"]').disabled = true;
   estado.textContent = "Iniciando sesión…";
   try {
     const datos = Object.fromEntries(new FormData(sesion));
@@ -360,7 +489,7 @@ sesion.addEventListener("submit", async (e) => {
   } catch (error) {
     estado.textContent = mensaje(error);
   } finally {
-    sesion.querySelector("button").disabled = false;
+    sesion.querySelector('button[type="submit"]').disabled = false;
   }
 });
 
@@ -464,6 +593,17 @@ unirse.addEventListener("submit", async (e) => {
   } catch (error) {
     estadoInvitado.textContent = mensaje(error);
   }
+});
+
+document.querySelector("#salir-camara").addEventListener("click", () => {
+  invitado = undefined;
+  subir.reset();
+  mostrarPrevia(null);
+  document.querySelector("#album").replaceChildren();
+  subir.hidden = true;
+  unirse.hidden = false;
+  estadoInvitado.textContent = "Saliste de la cámara. Puedes unirte a otro evento.";
+  unirse.elements.codigo_acceso.focus();
 });
 
 subir.addEventListener("submit", async (e) => {

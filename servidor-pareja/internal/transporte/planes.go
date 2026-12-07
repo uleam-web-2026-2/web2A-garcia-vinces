@@ -29,15 +29,15 @@ func RutasPlanes(r chi.Router, tokens *sesion.Tokens, planes *cobros.Servicio) {
 			return
 		}
 		var entrada struct {
-			Tarjeta string
-			Cupon   string
+			ResultadoSimulacion string `json:"resultado_simulacion"`
+			Cupon               string `json:"cupon"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&entrada); err != nil || len(entrada.Cupon) > 40 {
 			respuesta.Error(w, 400, "entrada_invalida", "revisa los datos del pago")
 			return
 		}
 		s, _ := sesion.De(r)
-		plan, err := planes.Solicitar(r.Context(), id, s.UsuarioID, entrada.Tarjeta, entrada.Cupon)
+		plan, err := planes.Solicitar(r.Context(), id, s.UsuarioID, entrada.ResultadoSimulacion, entrada.Cupon)
 		responderPlan(w, http.StatusAccepted, plan, err)
 	})
 }
@@ -59,8 +59,8 @@ func responderPlan(w http.ResponseWriter, exito int, plan cobros.Plan, err error
 		respuesta.Error(w, 404, "no_encontrado", err.Error())
 	case errors.Is(err, cobros.ErrVigente):
 		respuesta.Error(w, 409, "pago_vigente", err.Error())
-	case errors.Is(err, cobros.ErrTarjeta):
-		respuesta.Error(w, 422, "tarjeta_invalida", err.Error())
+	case errors.Is(err, cobros.ErrResultado):
+		respuesta.Error(w, 422, "resultado_invalido", err.Error())
 	default:
 		respuesta.Error(w, 503, "pago_no_disponible", "no se pudo procesar tu solicitud")
 	}

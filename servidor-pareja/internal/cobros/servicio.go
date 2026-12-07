@@ -21,20 +21,20 @@ type Servicio struct{ db *sql.DB }
 var (
 	ErrNoEncontrado = errors.New("evento o pago no encontrado")
 	ErrVigente      = errors.New("el evento ya tiene un pago pendiente o aprobado")
-	ErrTarjeta      = errors.New("elige una tarjeta de simulación")
+	ErrResultado    = errors.New("elige un resultado de simulación válido")
 )
 
 func Nuevo(db *sql.DB) *Servicio { return &Servicio{db: db} }
 
-func (s *Servicio) Solicitar(ctx context.Context, evento, usuario uint, tarjeta, cupon string) (Plan, error) {
+func (s *Servicio) Solicitar(ctx context.Context, evento, usuario uint, resultado, cupon string) (Plan, error) {
 	var intento string
-	switch tarjeta {
-	case "4242424242424242":
+	switch resultado {
+	case "aprobada":
 		intento = "aprobar"
-	case "4000000000000002":
+	case "rechazada", "fondos_insuficientes":
 		intento = "rechazar"
 	default:
-		return Plan{}, ErrTarjeta
+		return Plan{}, ErrResultado
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

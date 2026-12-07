@@ -7,48 +7,57 @@
   <meta property="og:title" content="Latent">
   <meta property="og:description" content="Organiza tu evento y reúne las fotos de tus invitados en un álbum.">
   <meta property="og:image" content="./portada.png">
-  <link rel="stylesheet" href="estilos.css?v=20261206-11">
-  <script type="module" src="app.js?v=20261206-9"></script>
+  <link rel="stylesheet" href="estilos.css?v=20261207-1">
+  <script type="module" src="app.js?v=20261207-13"></script>
 </head>
 <body>
-  <main>
+  <main class="app-shell">
     <header class="encabezado">
-      <h1>Latent</h1>
-      <a href="privacidad.html">Privacidad</a>
+      <a class="marca" href="./" aria-label="Latent, inicio">Latent</a>
+      <p class="lema">Tus invitados revelan las fotos al final.</p>
+      <a class="privacidad-link" href="privacidad.html">Privacidad</a>
     </header>
-    <p class="lema">Tus invitados revelan las fotos al final.</p>
-    <p id="cupon" data-cupon hidden>Cupón LATENT10 · 10 % de descuento en el plan del evento.</p>
+    <p id="cupon" class="aviso-cupon" data-cupon role="status" hidden>Cupón LATENT10 · 10 % de descuento en el plan del evento.</p>
     <nav id="navegacion-vistas" class="navegacion-vistas" aria-label="Cambiar de vista">
       <button type="button" data-vista="invitado" aria-controls="vista-invitado" aria-pressed="true">Invitado</button>
       <button type="button" data-vista="anfitrion" aria-controls="vista-anfitrion" aria-pressed="false">Anfitrión</button>
     </nav>
 
-    <section id="vista-anfitrion" aria-label="Vista de anfitrión" hidden>
-      <form id="sesion">
-        <p class="sobrelinea">TU ESPACIO</p>
-        <h2>Entra a tus eventos</h2>
+    <section id="vista-anfitrion" class="workspace workspace-host" aria-label="Vista de anfitrión" hidden>
+      <form id="sesion" class="auth-card">
+        <p class="sobrelinea auth-kicker">LATENT · TUS EVENTOS</p>
+        <h2>Bienvenido a Latent</h2>
+        <p class="auth-copy">Inicia sesión para organizar tu celebración y reunir los recuerdos de tus invitados.</p>
         <label>Usuario <input name="usuario" autocomplete="username" required></label>
         <label>Contraseña <span class="campo-clave"><input name="clave" type="password" autocomplete="current-password" required><button type="button" class="toggle-clave" data-password-toggle aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ojo-abierto" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ojo-cerrado" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.4 14.4 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"/></svg></button></span></label>
-        <div class="acciones-sesion">
-          <button>Entrar</button>
-          <button type="button" id="mostrar-registro" class="enlace-registro">Crear cuenta</button>
-        </div>
+        <button type="submit" class="boton-principal">Iniciar sesión</button>
+        <div class="auth-footer"><span>¿No tienes una cuenta?</span><button type="button" id="mostrar-registro" class="boton-texto">Crea una</button></div>
       </form>
-      <form id="registro" hidden>
-        <h2>Crea tu cuenta</h2>
+      <form id="registro" class="auth-card" hidden>
+        <p class="sobrelinea auth-kicker">EMPIEZA AQUÍ</p>
+        <h2>Tu espacio comienza hoy</h2>
+        <p class="auth-copy">Crea una cuenta y prepara un lugar para las fotos de tu próxima celebración.</p>
         <label>Usuario <input name="usuario" minlength="3" maxlength="40" autocomplete="username" required></label>
         <label>Contraseña <span class="campo-clave"><input name="clave" type="password" minlength="12" autocomplete="new-password" required><button type="button" class="toggle-clave" data-password-toggle aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ojo-abierto" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ojo-cerrado" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.4 14.4 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"/></svg></button></span></label>
         <a href="privacidad.html">Aviso de privacidad</a>
-        <div class="acciones-sesion">
-          <button>Registrarme</button>
-          <button type="button" id="mostrar-login" class="enlace-registro">Volver a iniciar sesión</button>
-        </div>
+        <button type="submit" class="boton-principal">Crear cuenta</button>
+        <div class="auth-footer"><span>¿Ya tienes cuenta?</span><button type="button" id="mostrar-login" class="boton-texto">Inicia sesión</button></div>
       </form>
 
-      <section id="panel" hidden>
-        <h2>Mis eventos</h2>
-        <button type="button" id="salir">Cerrar sesión</button>
-        <form id="crear">
+      <section id="panel" class="dashboard" aria-label="Panel del anfitrión" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="sobrelinea">TU ESPACIO</p>
+            <h2>Mis eventos</h2>
+            <p class="texto-ayuda">Organiza tus celebraciones y revisa su actividad.</p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" id="actualizar" class="boton-secundario">Actualizar eventos</button>
+            <button type="button" id="salir" class="boton-salir">Cerrar sesión</button>
+          </div>
+        </div>
+        <div class="dashboard-grid">
+          <form id="crear" class="surface-card event-creator">
           <p class="sobrelinea">NUEVA CÁMARA</p>
           <h3>Crea tu evento</h3>
           <p class="texto-ayuda">Define el nombre y cuántas fotos podrá aportar cada invitado.</p>
@@ -56,17 +65,26 @@
           <label>Máximo de invitados <input type="number" name="max_invitado" min="1" max="500" value="10" required></label>
           <label>Fotos por invitado <input type="number" name="disparo_por_invitado" min="1" max="20" value="3" required></label>
           <button class="boton-principal">Crear evento</button>
-        </form>
-        <button type="button" id="actualizar">Actualizar eventos</button>
-        <ul id="eventos"></ul>
-        <section class="seccion-reportes" aria-labelledby="titulo-reportes">
+          </form>
+          <section class="events-section" aria-labelledby="titulo-eventos">
+            <div class="section-heading">
+              <div>
+                <p class="sobrelinea">EN UN SOLO LUGAR</p>
+                <h3 id="titulo-eventos">Tus eventos</h3>
+              </div>
+            </div>
+            <ul id="eventos" aria-live="polite"></ul>
+          </section>
+        </div>
+        <div class="insights-grid">
+          <section class="seccion-reportes surface-card" aria-labelledby="titulo-reportes">
           <p class="sobrelinea">RESUMEN</p>
           <h3 id="titulo-reportes">Actividad de tus eventos</h3>
           <p class="texto-ayuda">Consulta cuántos eventos tienes en cada estado.</p>
           <button type="button" id="reporte">Ver eventos por estado</button>
           <p id="resultado-reporte" role="status"></p>
-        </section>
-        <form id="descripcion">
+          </section>
+          <form id="descripcion" class="surface-card">
           <p class="sobrelinea">ASISTENTE DE ÁLBUM</p>
           <h3>Descripción para un álbum</h3>
           <p class="texto-ayuda">Escribe el tema o ambiente del evento; te sugeriremos un texto breve para acompañar el álbum.</p>
@@ -75,14 +93,20 @@
           <span id="ayuda-tema" class="ayuda-campo">Puedes mencionar el tipo de celebración, el lugar o el estilo.</span>
           <button>Sugerir descripción</button>
           <p id="resultado-ia" role="status"></p>
-        </form>
+          </form>
+        </div>
       </section>
-      <p id="estado" role="status"></p>
+      <p id="estado" class="estado-general" role="status"></p>
       <p id="aviso" role="status"></p>
     </section>
 
-    <section id="vista-invitado" aria-label="Vista de invitado">
-      <section id="invitacion">
+    <section id="vista-invitado" class="workspace workspace-guest" aria-label="Vista de invitado">
+      <section id="invitacion" class="guest-layout">
+      <div class="guest-intro">
+        <p class="sobrelinea">LATENT · ÁLBUM COLABORATIVO</p>
+        <h2>Una celebración, muchas perspectivas.</h2>
+        <p class="texto-ayuda">Únete al evento, comparte tus fotos y revívelas cuando el anfitrión las revele.</p>
+      </div>
       <form id="unirse">
         <div class="intro-invitado">
           <p class="sobrelinea">TU CÁMARA DE EVENTO</p>
@@ -94,8 +118,8 @@
         <label>PIN del evento <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" required></label>
         <button class="boton-principal">Unirme al evento</button>
       </form>
-      <form id="subir" hidden>
-        <div class="fila-album"><div><p class="sobrelinea">MODO INVITADO</p><h2>Tu cámara</h2></div><span class="estado-camara"><i></i>Lista</span></div>
+      <form id="subir" class="camera-card" hidden>
+        <div class="fila-album"><div><p class="sobrelinea">MODO INVITADO</p><h2>Tu cámara</h2><span class="estado-camara"><i></i>Lista</span></div><button type="button" id="salir-camara" class="boton-salir-camara">Salir de la cámara</button></div>
         <div class="visor-foto"><img id="vista-previa" alt="Vista previa de la foto elegida" hidden><span id="texto-visor">Las fotos se revelan al final</span><span class="esquina tl"></span><span class="esquina tr"></span><span class="esquina bl"></span><span class="esquina br"></span></div>
         <div class="controles-camara">
           <button type="button" id="elegir-foto" class="boton-secundario" aria-label="Elegir foto del dispositivo">Elegir foto</button>
