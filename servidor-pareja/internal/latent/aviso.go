@@ -1,5 +1,7 @@
 package latent
 
+import "context"
+
 // Aviso contiene los datos que el cliente necesita para actualizar su vista.
 type Aviso struct {
 	Tipo   string `json:"tipo"`
@@ -15,4 +17,17 @@ type Avisador interface {
 // AvisarCon configura el destino antes de registrar las rutas.
 func (s *ServicioEventos) AvisarCon(avisos Avisador) {
 	s.avisos = avisos
+}
+
+// NotificarFotoSubida avisa al anfitrión del evento después de persistir una
+// foto. El aviso no incluye datos ni la URL privada de la imagen.
+func (s *ServicioEventos) NotificarFotoSubida(ctx context.Context, eventoID uint) error {
+	evento, err := s.repo.Buscar(ctx, eventoID)
+	if err != nil {
+		return err
+	}
+	if s.avisos != nil {
+		s.avisos.Enviar(evento.UsuarioID, Aviso{Tipo: "foto_subida", ID: evento.ID, Estado: evento.Estado})
+	}
+	return nil
 }

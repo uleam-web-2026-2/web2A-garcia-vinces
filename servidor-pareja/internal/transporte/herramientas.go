@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"strings"
 
 	"github.com/Jeanvncs/myfirstgo/internal/latent"
 	"github.com/Jeanvncs/myfirstgo/internal/sesion"
@@ -52,9 +54,22 @@ func Herramientas(eventos *latent.ServicioEventos, tokens *sesion.Tokens) http.H
 		return eventoMCP{e.ID, e.Nombre, e.Estado}, err
 	})
 
-	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return servidor }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	// En Render el proxy reenvía las solicitudes a la app mediante loopback,
+	// mientras conserva el Host público. La protección local del SDK rechaza
+	// ese caso; la desactivamos solo si Render define su hostname y validamos
+	// cada solicitud contra ese hostname.
+	hostRender := strings.TrimSpace(os.Getenv("RENDER_EXTERNAL_HOSTNAME"))
+	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return servidor }, &mcp.StreamableHTTPOptions{
+		Stateless:                  true,
+		JSONResponse:               true,
+		DisableLocalhostProtection: hostRender != "",
+	})
 	guardia := tokens.Autenticar(stream)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hostRender != "" && !strings.EqualFold(r.Host, hostRender) {
+			http.Error(w, "Forbidden: invalid Host header", http.StatusForbidden)
+			return
+		}
 		if token := r.URL.Query().Get("token"); token != "" && r.Header.Get("Authorization") == "" {
 			r = r.Clone(r.Context())
 			r.Header.Set("Authorization", "Bearer "+token)

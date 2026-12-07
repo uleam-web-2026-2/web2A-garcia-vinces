@@ -111,6 +111,8 @@ function mostrarEventos(lista) {
   eventos.replaceChildren(...lista.map((evento) => {
     const fila = document.createElement("li");
     fila.className = "tarjeta-evento";
+    fila.dataset.eventoId = String(evento.id);
+    fila.dataset.maxInvitado = String(evento.max_invitado);
     const encabezado = document.createElement("div");
     encabezado.className = "encabezado-evento";
     const titulo = document.createElement("p");
@@ -161,22 +163,7 @@ function mostrarEventos(lista) {
     detalleParticipacion.className = "detalle-participacion";
     detalleParticipacion.hidden = true;
     verDetalle.addEventListener("click", async () => {
-      verDetalle.disabled = true;
-      verDetalle.textContent = "Consultando…";
-      try {
-        const datos = await peticion("/graphql", token, {query: consultaParticipacion, variables: {id: evento.id}});
-        const participacion = datos?.participacionEvento;
-        if (!participacion) throw new Error("No pudimos consultar la participación.");
-        detalleParticipacion.textContent = `${participacion.invitados} de ${evento.max_invitado} invitados · ${participacion.fotos} fotos`;
-        detalleParticipacion.hidden = false;
-        verDetalle.textContent = "Actualizar detalle";
-      } catch (error) {
-        detalleParticipacion.textContent = mensaje(error);
-        detalleParticipacion.hidden = false;
-        verDetalle.textContent = "Reintentar";
-      } finally {
-        verDetalle.disabled = false;
-      }
+      await cargarDetalleParticipacion(evento.id, evento.max_invitado, detalleParticipacion, verDetalle);
     });
     participacionEvento.append(capacidad, verDetalle, detalleParticipacion);
 
@@ -264,6 +251,32 @@ async function gestionarPago(id, salida, datos) {
 const consultaEstados = "query { eventosPorEstado { estado cantidad } }";
 const consultaParticipacion = "query Participacion($id: Int!) { participacionEvento(id: $id) { invitados fotos } }";
 
+async function cargarDetalleParticipacion(id, maxInvitados, detalle, boton) {
+  const revision = String((Number(detalle.dataset.revision) || 0) + 1);
+  detalle.dataset.revision = revision;
+  boton.disabled = true;
+  boton.textContent = "Consultando…";
+  try {
+    const datos = await peticion("/graphql", token, {query: consultaParticipacion, variables: {id}});
+    const participacion = datos?.participacionEvento;
+    if (!participacion) throw new Error("No pudimos consultar la participación.");
+    if (!detalle.isConnected || detalle.dataset.revision !== revision) return participacion;
+    detalle.textContent = `${participacion.invitados} de ${maxInvitados} invitados · ${participacion.fotos} fotos`;
+    detalle.hidden = false;
+    boton.textContent = "Actualizar detalle";
+    return participacion;
+  } catch (error) {
+    if (detalle.isConnected && detalle.dataset.revision === revision) {
+      detalle.textContent = mensaje(error);
+      detalle.hidden = false;
+      boton.textContent = "Reintentar";
+    }
+    return null;
+  } finally {
+    if (boton.isConnected && detalle.dataset.revision === revision) boton.disabled = false;
+  }
+}
+
 async function consultarReporte(query, variables) {
   const salida = document.querySelector("#resultado-reporte");
   salida.textContent = "Cargando reporte…";
@@ -284,10 +297,30 @@ function recibirAvisos(credencial) {
   url.searchParams.set("token", credencial);
   const conexion = new WebSocket(url);
   socket = conexion;
-  conexion.onmessage = ({data}) => {
+  conexion.onmessage = async ({data}) => {
     if (socket !== conexion) return;
-    const {tipo, id, estado} = JSON.parse(data);
-    document.querySelector("#aviso").textContent = `Evento ${id} · ${tipo.replaceAll("_", " ")} · ${estado}`;
+    let aviso;
+    try {
+      aviso = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const {tipo, id, estado} = aviso;
+    const salida = document.querySelector("#aviso");
+    salida.textContent = tipo === "foto_subida"
+      ? `Nueva foto en el evento ${id}; actualizando participación…`
+      : `Evento ${id} · ${tipo.replaceAll("_", " ")} · ${estado}`;
+    if (tipo === "foto_subida") {
+      const tarjeta = [...eventos.querySelectorAll(".tarjeta-evento")]
+        .find((elemento) => elemento.dataset.eventoId === String(id));
+      if (!tarjeta) return;
+      const boton = tarjeta.querySelector(".ver-detalle");
+      const detalle = tarjeta.querySelector(".detalle-participacion");
+      const participacion = await cargarDetalleParticipacion(id, Number(tarjeta.dataset.maxInvitado), detalle, boton);
+      if (participacion) {
+        salida.textContent = `Evento ${id} · nueva foto · ${participacion.invitados} invitados · ${participacion.fotos} fotos`;
+      }
+    }
   };
 }
 
@@ -485,7 +518,12 @@ document.querySelector("#descripcion").addEventListener("submit", async (e) => {
   try {
     const datos = Object.fromEntries(new FormData(e.currentTarget));
     const {descripcion} = await peticion("/ia/descripcion", token, datos);
-    salida.textContent = descripcion;
+    // Los proveedores a veces envuelven la respuesta en Markdown (por ejemplo, **texto**).
+    // La mostramos como texto plano porque esta vista no interpreta Markdown.
+    salida.textContent = descripcion.trim()
+      .replace(/(\*\*|__)([\s\S]*?)\1/g, "$2")
+      .replace(/^["“]([\s\S]*?)["”]$/, "$1")
+      .trim();
   } catch (error) {
     salida.textContent = mensaje(error);
   }
