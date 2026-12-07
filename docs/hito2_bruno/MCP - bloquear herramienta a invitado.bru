@@ -1,0 +1,48 @@
+meta {
+  name: MCP - bloquear herramienta a invitado
+  type: http
+  seq: 9
+}
+
+post {
+  url: https://latent-hito3-api.onrender.com/mcp
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenInvitado}}
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "method": "tools/call",
+    "params": {
+      "name": "cambiar_estado_evento",
+      "arguments": {
+        "id": {{eventIdCreado}},
+        "estado": "finalizado"
+      }
+    }
+  }
+}
+
+tests {
+  test("un invitado no puede ejecutar una herramienta de anfitrión", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().jsonrpc).to.equal("2.0");
+    expect(res.getBody().result.isError).to.equal(true);
+  })
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
