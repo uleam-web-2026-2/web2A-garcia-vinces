@@ -2,6 +2,12 @@
 
 Publica el enlace del cliente con `?ref=` y el nombre de la red. Guarda el enlace, la fecha de publicación y las capturas reales de alcance y clics de la red y de las visitas de Cloudflare Web Analytics. Usa el mismo período para las tres fuentes.
 
+## Comprobación del 6 de diciembre de 2026
+
+En las últimas 24 horas, consultadas alrededor de las 23:29 (UTC−5), Cloudflare mostró 19 visitas y 19 vistas de página, todas las visitas clasificadas como directas. PostgreSQL (Neon) registró 4 llegadas con `ref=tiktok`, 1 registro y 0 operaciones con cupón.
+
+La etiqueta de origen indica que se abrió un enlace con ese parámetro. El panel de Cloudflare no atribuyó esas visitas a una publicación. Falta registrar el enlace y la fecha de la publicación, su alcance y sus clics, y alinear las tres fuentes con ese intervalo.
+
 Para contrastar la base sin exponer datos de participantes, ejecuta esta consulta con las fechas reales de publicación y cierre:
 
 ```sql
