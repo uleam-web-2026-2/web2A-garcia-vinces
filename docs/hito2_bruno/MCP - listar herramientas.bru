@@ -1,0 +1,41 @@
+meta {
+  name: MCP - listar herramientas
+  type: http
+  seq: 7
+}
+
+post {
+  url: https://latent-hito3-api.onrender.com/mcp
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAnfitrion}}
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list"
+  }
+}
+
+tests {
+  test("MCP devuelve la lista de herramientas", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().jsonrpc).to.equal("2.0");
+    expect(res.getBody().result.tools).to.be.an("array");
+  })
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

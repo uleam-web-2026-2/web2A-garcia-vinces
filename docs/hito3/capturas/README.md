@@ -11,15 +11,24 @@ Capturas reales de la demostración. Se omiten contraseñas, claves de proveedor
 - `05-pago-pendiente.png`: resultado visible del pago simulado pendiente.
 - `06-pago-aprobado.png`: resultado visible del pago simulado aprobado.
 - `07-evento-dos-fotos.png`: anfitrión ve dos fotos tras actualizar manualmente los eventos; no acredita todavía la actualización en tiempo real por WebSocket.
+- `08-websocket-tiempo-real.png`: el contador del anfitrión cambia al guardar una foto como invitado, sin refrescar la pantalla.
+- `09-reporte-graphql.png`: evidencia del reporte GraphQL.
+- `10-ia-sugerencia-sin-markdown.png`: sugerencia de álbum renderizada sin marcas Markdown.
+- `11-graphql-consulta-sin-token.png`, `12-graphql-consulta-sin-token.png` y `13-graphql-respuesta-sin-token.png`: consulta, carga y respuesta de GraphQL.
+- `14-mcp-listar-herramientas-sin-token.png`: solicitud MCP de listado de herramientas respondida `200 OK`.
+- `15-mcp-listar-mis-eventos-sin-token.png`: respuesta de `listar_mis_eventos`.
+- `16-mcp-cambiar-estado-evento-sin-token.png`: cambio de estado autorizado por MCP.
+- `17-mcp-invitado-rechazado-sin-token.png`: herramienta administrativa rechazada para un invitado.
 
-Las dos primeras capturas documentan las pantallas iniciales; no muestran una sesión autenticada ni un flujo funcional completado.
+Las dos primeras capturas documentan las pantallas iniciales; no muestran una sesión autenticada ni un flujo funcional completado. Las capturas 11–17 son copias con los valores JWT cubiertos; los originales no se incluyen. Las solicitudes MCP guardadas en Bruno usan las variables `tokenAnfitrion` y `tokenInvitado`, generadas al ejecutar las solicitudes de inicio de sesión y preparación; no contienen tokens pegados.
 
 ## Evidencias funcionales pendientes
 
 - Producto abierto desde la red y cifras del embudo en las tres fuentes para el mismo período.
-- Pago con descuento y estado del evento; recuperación del pago después de detener y reanudar el servicio.
-- Aviso del evento en la cuenta autorizada y ausencia del aviso en otra cuenta conectada.
-- Pantalla de reportes y consulta GraphQL autenticada.
-- Sugerencia generada, mensaje cuando falla el proveedor y acción autorizada por MCP con su aviso.
+- Los estados de pago pendiente y aprobado están documentados en 05–06 y el cupón/recuperación constan como pruebas locales; si la rúbrica exige capturas de esos pasos, adjuntarlas junto a la evidencia de ejecución.
+- Aviso del evento solo en la cuenta autorizada y ausencia del aviso en otra cuenta conectada.
+- Resultado GraphQL autenticado de participación y revisión de acceso con otra cuenta.
+- Mensaje cuando falla el proveedor de IA y aviso WebSocket causado por la acción MCP autorizada.
 - Cambio anunciado, cuando el docente lo publique y el equipo lo implemente.
-- Aviso WebSocket al anfitrión al cargar una foto y actualización del contador sin pulsar «Actualizar eventos».
+- Cinco sesiones reales de usabilidad, formularios SUS y registro de problemas/cambios; no completar esta sección con datos inventados.
+- Métricas reales del embudo de Cloudflare, red social y PostgreSQL para el mismo período, con enlace/fecha de publicación.

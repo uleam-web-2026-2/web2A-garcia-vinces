@@ -1,0 +1,45 @@
+meta {
+  name: MCP - listar mis eventos
+  type: http
+  seq: 8
+}
+
+post {
+  url: https://latent-hito3-api.onrender.com/mcp
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{tokenAnfitrion}}
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "method": "tools/call",
+    "params": {
+      "name": "listar_mis_eventos",
+      "arguments": {}
+    }
+  }
+}
+
+tests {
+  test("la herramienta responde con el protocolo JSON-RPC", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().jsonrpc).to.equal("2.0");
+    expect(res.getBody().result.content).to.be.an("array");
+  })
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
