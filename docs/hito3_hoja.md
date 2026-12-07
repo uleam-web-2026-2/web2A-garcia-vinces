@@ -69,7 +69,9 @@ Consulta el [índice de evidencias y guion de la demo](hito3/demo.md). La integr
 - [x] Pago con cupón, caída, recuperación e idempotencia comprobados en local
 - [x] Gemini y Groq respondieron desde el cliente en Render
 - [x] En Render, `/eventos`, `/ws` y `/mcp` rechazan solicitudes sin sesión
-- [ ] Capturas del WebSocket y del reporte GraphQL con cuentas de revisión en Render
+- [x] Evidencia en Render del contador actualizado por WebSocket sin refrescar; ver captura 08
+- [x] Evidencia del reporte GraphQL; ver captura 09
+- [ ] Prueba de que el aviso WebSocket llega solo a la cuenta propietaria del evento
 - [ ] Acción MCP autorizada y su aviso en Render
 - [x] Integración continua verde en el [PR de integración](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/actions/runs/47372675910)
 - [ ] Predicción y PR del cambio anunciado
