@@ -5,9 +5,9 @@ Publica el enlace del cliente con `?ref=` y el nombre de la red. Guarda el enlac
 ## Publicación en TikTok
 
 - [Publicación de Latent](https://vt.tiktok.com/ZSs3ku7v2/) y [captura entregada por el equipo](01-publicacion-tiktok.jpg).
-- Fecha estimada: 6 de diciembre de 2026, alrededor de las 23:41 (UTC−5). La captura, tomada a las 23:44, indica que llevaba tres minutos publicada.
-- La captura muestra la publicación. Alcance, vistas y clics del enlace quedan sin dato porque no aparecen en la pantalla.
-- Entre las 23:41 y las 23:45:32 (UTC−5), Neon registró 0 llegadas con origen `tiktok`, 0 registros y 0 operaciones con cupón.
+- Fecha confirmada en [TikTok Studio](02-analitica-tiktok.jpg): 6 de diciembre de 2026, 23:41 (UTC−5).
+- Corte de TikTok Studio a las 23:52 (UTC−5): 4 visualizaciones, 1 vez compartida, 0 me gusta, 0 comentarios y 0 guardados. La pantalla no muestra alcance único ni clics del enlace.
+- En Neon, entre las 23:41 y el final del minuto 23:52 (UTC−5), hubo 0 llegadas con origen `tiktok`, 0 registros y 0 operaciones con cupón.
 - Cloudflare registra visitas al sitio. La medición de 24 horas de abajo incluye tráfico anterior al post y no sirve para atribuir visitas a esta publicación. Falta contrastar el mismo intervalo con las estadísticas de TikTok.
 
 ## Comprobación del 6 de diciembre de 2026
