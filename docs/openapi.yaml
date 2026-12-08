@@ -72,6 +72,7 @@ paths:
     post:
       operationId: ejecutarReporte
       summary: Ejecuta un reporte GraphQL de la cuenta
+      description: Con PAGOS_HABILITADOS, pagoEvento(id) también informa estado, medioPago, referencia, vencimiento y total del pago propio del anfitrión.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -138,7 +139,8 @@ paths:
         '404': { $ref: '#/components/responses/Error404' }
     post:
       operationId: solicitarPago
-      summary: Solicita el pago simulado de un evento propio
+      summary: Solicita un pago para un evento propio
+      description: medio_pago puede ser tarjeta (predeterminado para clientes anteriores), efectivo o deuna. Solo se aceptan escenarios simulados para tarjeta; no se envían números de tarjeta ni CVV.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -146,11 +148,29 @@ paths:
           application/json:
             schema:
               type: object
-              required: [tarjeta]
               properties:
-                tarjeta: { type: string }
+                medio_pago:
+                  type: string
+                  enum: [tarjeta, efectivo, deuna]
+                  default: tarjeta
+                resultado_simulacion:
+                  type: string
+                  enum: [aprobada, rechazada, fondos_insuficientes]
                 cupon: { type: string }
-            example: {"tarjeta":"4242424242424242","cupon":"LATENT10"}
+              oneOf:
+                - required: [resultado_simulacion]
+                  properties:
+                    medio_pago: { type: string, enum: [tarjeta] }
+                - required: [medio_pago]
+                  properties:
+                    medio_pago: { type: string, enum: [efectivo, deuna] }
+            examples:
+              tarjeta:
+                value: {"medio_pago":"tarjeta","resultado_simulacion":"aprobada","cupon":"LATENT10"}
+              efectivo:
+                value: {"medio_pago":"efectivo"}
+              deuna:
+                value: {"medio_pago":"deuna"}
       responses:
         '202':
           description: Operación recibida correctamente
@@ -159,8 +179,54 @@ paths:
         '403': { $ref: '#/components/responses/Error403' }
         '422':
           description: Datos fuera de los límites aceptados
+        '409': { $ref: '#/components/responses/Error409' }
         '429':
           description: Límite de solicitudes alcanzado
+  /pagos/pendientes:
+    get:
+      operationId: listarPagosPendientes
+      summary: Lista pagos manuales pendientes para la cuenta de negocio
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Pagos manuales que todavía pueden confirmarse
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '503': { $ref: '#/components/responses/Error500' }
+  /eventos/{id}/pago/confirmar:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    post:
+      operationId: confirmarPagoManual
+      summary: Confirma efectivo recibido o una transferencia DeUna verificada
+      description: Requiere un token del rol negocio. Efectivo no requiere comprobante; DeUna exige un comprobante de 4 a 80 caracteres. Un pago vencido, cancelado o ya confirmado responde 409.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                comprobante: { type: string, maxLength: 80 }
+            examples:
+              efectivo:
+                value: {comprobante: ""}
+              deuna:
+                value: {comprobante: "REF-1234"}
+      responses:
+        '200': { description: Pago confirmado y evento notificado por WebSocket }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '422': { $ref: '#/components/responses/Error422' }
+        '503': { $ref: '#/components/responses/Error500' }
   /healthz:
     get:
       operationId: healthCheck
@@ -507,7 +573,7 @@ components:
         nombre: { type: string }
         rol:
           type: string
-          enum: [admin, anfitrion, invitado]
+          enum: [admin, anfitrion, invitado, negocio]
     EventoNuevo:
       type: object
       additionalProperties: false

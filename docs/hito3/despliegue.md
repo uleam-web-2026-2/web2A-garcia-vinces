@@ -6,7 +6,7 @@ La API de Go y pagos se publican como Web Services de Render. El cliente se publ
 
 1. Crea un proyecto PostgreSQL en Neon, con una región cercana a Virginia si está disponible. Usa la conexión directa del dueño para las migraciones.
 2. Desde `servidor-pareja/`, configura `MIGRATION_DATABASE_URL` con la conexión directa y ejecuta `go run . -migrate`. No uses `-reset` en una base que debas conservar.
-3. Con la cuenta dueña, crea por SQL `latent_api` y `latent_pagos` con `LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB` y contraseñas distintas. El script `roles-local.sql` toma ambas como variables de psql. Ejecuta `db/taller12/grants.sql` con `-v api_user=latent_api` y luego `../docs/hito3/esquema.sql` sobre la base migrada.
+3. Con la cuenta dueña, crea por SQL `latent_api` y `latent_pagos` con `LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB` y contraseñas distintas. El script `roles-local.sql` toma ambas como variables de psql. Ejecuta `db/taller12/grants.sql` con `-v api_user=latent_api` y luego `../docs/hito3/esquema.sql` sobre la base migrada. El esquema de pagos hace cambios aditivos y se puede volver a ejecutar; no uses `-reset` ni borres pagos existentes.
 4. Pon las conexiones TLS de ambos roles en `DATABASE_URL` del servicio que corresponda. Conserva la conexión del dueño en tu entorno de migración. La base usa esquemas separados para pagos y cola.
 
 ## 2. Configurar Render
@@ -19,6 +19,7 @@ Conecta a Render la rama del Hito 3. Usa el Blueprint de `render.yaml` o reprodu
 | API | `ORIGEN_CLIENTE` | Origen HTTPS del sitio estático, sin barra final |
 | API | `CLAVE_FIRMA` | Valor secreto generado por Render |
 | API | `ANFITRION_USUARIO`, `ANFITRION_CLAVE` | Cuenta de anfitrión para la primera verificación. Usa una clave propia de al menos 12 caracteres |
+| API | `NEGOCIO_USUARIO`, `NEGOCIO_CLAVE` | Cuenta separada para confirmar cobros manuales; clave propia de al menos 12 caracteres |
 | Cliente | `API_PUBLICA` | Origen HTTPS público de la API, accesible desde el navegador |
 | Cliente | `SITIO_PUBLICO` | Origen HTTPS público del cliente, para el enlace de la imagen al compartir |
 | API | `IA_PROVEEDOR` | `gemini` o `groq` |
@@ -46,5 +47,7 @@ docker compose ps
 Invoke-RestMethod http://localhost:8081/salud
 Invoke-RestMethod http://localhost:8091/salud
 ```
+
+Con `MODO_DEMO=true`, el servidor local crea la cuenta ficticia de negocio `negocio` / `negocio-2026` para probar la confirmación. Esa cuenta solo sirve en demo; en Render usa `MODO_DEMO=false` y configura credenciales propias en `NEGOCIO_USUARIO` y `NEGOCIO_CLAVE`.
 
 Levanta el cliente según [su LEEME](../../cliente/LEEME.md). Para ensayar, ejecuta `docker compose stop pagos`, solicita un cobro y comprueba que sigue pendiente. Ejecuta `docker compose start pagos` y vuelve a consultar el pago. La API y las tablas siguen disponibles durante esa prueba.

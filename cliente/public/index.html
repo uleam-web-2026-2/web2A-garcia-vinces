@@ -7,8 +7,8 @@
   <meta property="og:title" content="Latent">
   <meta property="og:description" content="Organiza tu evento y reúne las fotos de tus invitados en un álbum.">
   <meta property="og:image" content="./portada.png">
-  <link rel="stylesheet" href="estilos.css?v=20261207-1">
-  <script type="module" src="app.js?v=20261207-13"></script>
+  <link rel="stylesheet" href="estilos.css?v=20261207-2">
+  <script type="module" src="app.js?v=20261207-15"></script>
 </head>
 <body>
   <main class="app-shell">
@@ -21,6 +21,7 @@
     <nav id="navegacion-vistas" class="navegacion-vistas" aria-label="Cambiar de vista">
       <button type="button" data-vista="invitado" aria-controls="vista-invitado" aria-pressed="true">Invitado</button>
       <button type="button" data-vista="anfitrion" aria-controls="vista-anfitrion" aria-pressed="false">Anfitrión</button>
+      <button type="button" data-vista="negocio" aria-controls="vista-negocio" aria-pressed="false">Negocio</button>
     </nav>
 
     <section id="vista-anfitrion" class="workspace workspace-host" aria-label="Vista de anfitrión" hidden>
@@ -98,6 +99,24 @@
       </section>
       <p id="estado" class="estado-general" role="status"></p>
       <p id="aviso" role="status"></p>
+    </section>
+    <section id="vista-negocio" class="workspace workspace-business" aria-label="Vista de negocio" hidden>
+      <form id="sesion-negocio" class="auth-card">
+        <p class="sobrelinea auth-kicker">LATENT · PAGOS</p>
+        <h2>Panel de negocio</h2>
+        <p class="auth-copy">Ingresa con la cuenta autorizada para confirmar pagos recibidos.</p>
+        <label>Usuario <input name="usuario" autocomplete="username" required></label>
+        <label>Contraseña <span class="campo-clave"><input name="clave" type="password" autocomplete="current-password" required><button type="button" class="toggle-clave" data-password-toggle aria-label="Mostrar contraseña" aria-pressed="false"><svg class="ojo-abierto" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ojo-cerrado" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.4 14.4 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"/></svg></button></span></label>
+        <button type="submit" class="boton-principal">Iniciar sesión</button>
+      </form>
+      <section id="panel-negocio" class="dashboard pagos-negocio" aria-label="Pagos pendientes" hidden>
+        <div class="panel-heading">
+          <div><p class="sobrelinea">OPERACIONES</p><h2>Pagos pendientes</h2><p class="texto-ayuda">Confirma solo los pagos que hayas recibido.</p></div>
+          <div class="panel-actions"><button type="button" id="actualizar-pendientes" class="boton-secundario">Actualizar</button><button type="button" id="salir-negocio" class="boton-salir">Cerrar sesión</button></div>
+        </div>
+        <ul id="pagos-pendientes" aria-live="polite"></ul>
+        <p id="estado-negocio" class="estado-general" role="status"></p>
+      </section>
     </section>
 
     <section id="vista-invitado" class="workspace workspace-guest" aria-label="Vista de invitado">

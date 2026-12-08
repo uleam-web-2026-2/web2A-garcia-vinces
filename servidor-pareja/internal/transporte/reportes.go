@@ -1,10 +1,13 @@
 package transporte
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
+	"github.com/Jeanvncs/myfirstgo/internal/cobros"
 	"github.com/Jeanvncs/myfirstgo/internal/latent"
 	"github.com/Jeanvncs/myfirstgo/internal/sesion"
 	"github.com/graphql-go/graphql"
@@ -15,7 +18,15 @@ import (
 const profundidadMaxima = 8
 const seleccionesMaximas = 40
 
+type ConsultorPago interface {
+	Consultar(context.Context, uint, uint) (cobros.Plan, error)
+}
+
 func Reportes(eventos *latent.ServicioEventos) (http.HandlerFunc, error) {
+	return ReportesConPagos(eventos, nil)
+}
+
+func ReportesConPagos(eventos *latent.ServicioEventos, pagos ConsultorPago) (http.HandlerFunc, error) {
 	campo := func(t graphql.Output) *graphql.Field { return &graphql.Field{Type: graphql.NewNonNull(t)} }
 	estado := graphql.NewObject(graphql.ObjectConfig{Name: "ConteoEstado", Fields: graphql.Fields{
 		"estado": campo(graphql.String), "cantidad": campo(graphql.Int),
@@ -23,45 +34,75 @@ func Reportes(eventos *latent.ServicioEventos) (http.HandlerFunc, error) {
 	participacion := graphql.NewObject(graphql.ObjectConfig{Name: "Participacion", Fields: graphql.Fields{
 		"invitados": campo(graphql.Int), "fotos": campo(graphql.Int),
 	}})
-	esquema, err := graphql.NewSchema(graphql.SchemaConfig{Query: graphql.NewObject(graphql.ObjectConfig{
-		Name: "Query", Fields: graphql.Fields{
-			"eventosPorEstado": {
-				Type: graphql.NewNonNull(graphql.NewList(graphql.NewNonNull(estado))),
-				Resolve: func(p graphql.ResolveParams) (any, error) {
-					s, _ := sesion.DelContexto(p.Context)
-					lista, err := eventos.Listar(p.Context, s.UsuarioID)
-					if err != nil {
-						return nil, errors.New("no se pudieron consultar los eventos")
-					}
-					estados := []string{latent.EstadoCreado, latent.EstadoActivo, latent.EstadoFinalizado, latent.EstadoCancelado}
-					conteo := make(map[string]int)
-					for _, e := range lista {
-						conteo[e.Estado]++
-					}
-					salida := make([]map[string]any, 0, len(estados))
-					for _, e := range estados {
-						salida = append(salida, map[string]any{"estado": e, "cantidad": conteo[e]})
-					}
-					return salida, nil
-				},
-			},
-			"participacionEvento": {
-				Type: participacion,
-				Args: graphql.FieldConfigArgument{"id": &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Int)}},
-				Resolve: func(p graphql.ResolveParams) (any, error) {
-					s, _ := sesion.DelContexto(p.Context)
-					id := p.Args["id"].(int)
-					if id < 1 {
-						return nil, errors.New("el identificador debe ser positivo")
-					}
-					invitados, fotos, err := eventos.Participacion(p.Context, s.UsuarioID, uint(id))
-					if err != nil {
-						return nil, errors.New("no se pudo consultar ese evento")
-					}
-					return map[string]any{"invitados": invitados, "fotos": fotos}, nil
-				},
+	camposQuery := graphql.Fields{
+		"eventosPorEstado": {
+			Type: graphql.NewNonNull(graphql.NewList(graphql.NewNonNull(estado))),
+			Resolve: func(p graphql.ResolveParams) (any, error) {
+				s, _ := sesion.DelContexto(p.Context)
+				lista, err := eventos.Listar(p.Context, s.UsuarioID)
+				if err != nil {
+					return nil, errors.New("no se pudieron consultar los eventos")
+				}
+				estados := []string{latent.EstadoCreado, latent.EstadoActivo, latent.EstadoFinalizado, latent.EstadoCancelado}
+				conteo := make(map[string]int)
+				for _, e := range lista {
+					conteo[e.Estado]++
+				}
+				salida := make([]map[string]any, 0, len(estados))
+				for _, e := range estados {
+					salida = append(salida, map[string]any{"estado": e, "cantidad": conteo[e]})
+				}
+				return salida, nil
 			},
 		},
+		"participacionEvento": {
+			Type: participacion,
+			Args: graphql.FieldConfigArgument{"id": &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Int)}},
+			Resolve: func(p graphql.ResolveParams) (any, error) {
+				s, _ := sesion.DelContexto(p.Context)
+				id := p.Args["id"].(int)
+				if id < 1 {
+					return nil, errors.New("el identificador debe ser positivo")
+				}
+				invitados, fotos, err := eventos.Participacion(p.Context, s.UsuarioID, uint(id))
+				if err != nil {
+					return nil, errors.New("no se pudo consultar ese evento")
+				}
+				return map[string]any{"invitados": invitados, "fotos": fotos}, nil
+			},
+		},
+	}
+	if pagos != nil {
+		pagoEvento := graphql.NewObject(graphql.ObjectConfig{Name: "PagoEvento", Fields: graphql.Fields{
+			"estado": campo(graphql.String), "medioPago": campo(graphql.String),
+			"referencia": {Type: graphql.String}, "venceEn": {Type: graphql.String},
+			"totalCentavos": {Type: graphql.Int},
+		}})
+		camposQuery["pagoEvento"] = &graphql.Field{
+			Type: pagoEvento,
+			Args: graphql.FieldConfigArgument{"id": &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Int)}},
+			Resolve: func(p graphql.ResolveParams) (any, error) {
+				s, _ := sesion.DelContexto(p.Context)
+				id := p.Args["id"].(int)
+				if id < 1 {
+					return nil, errors.New("el identificador debe ser positivo")
+				}
+				plan, err := pagos.Consultar(p.Context, uint(id), s.UsuarioID)
+				if err != nil {
+					return nil, errors.New("no se pudo consultar ese pago")
+				}
+				var venceEn *string
+				if plan.VenceEn != nil {
+					valor := plan.VenceEn.UTC().Format(time.RFC3339)
+					venceEn = &valor
+				}
+				return map[string]any{"estado": plan.Estado, "medioPago": plan.MedioPago,
+					"referencia": plan.Referencia, "venceEn": venceEn, "totalCentavos": plan.Total}, nil
+			},
+		}
+	}
+	esquema, err := graphql.NewSchema(graphql.SchemaConfig{Query: graphql.NewObject(graphql.ObjectConfig{
+		Name: "Query", Fields: camposQuery,
 	})})
 	if err != nil {
 		return nil, err

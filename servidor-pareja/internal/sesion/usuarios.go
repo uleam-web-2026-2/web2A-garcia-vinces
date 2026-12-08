@@ -9,11 +9,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// Los dos roles de Latent. El nombre de la constante empieza con Rol;
+// Los roles de Latent. El nombre de la constante empieza con Rol;
 // el texto va en minúsculas, sin espacios y sin tildes.
 const (
 	RolInvitado  = "invitado"  // el que toma las fotos
 	RolAnfitrion = "anfitrion" // el que organiza el evento
+	RolNegocio   = "negocio"   // el que verifica pagos recibidos
 )
 
 // Usuario es una persona que puede iniciar sesión.
@@ -40,6 +41,7 @@ func Sembrar(db *gorm.DB) error {
 		{"ana", RolInvitado, "ana-2026"},
 		{"luis", RolAnfitrion, "luis-2026"},
 		{"eva", RolAnfitrion, "eva-2026"},
+		{"negocio", RolNegocio, "negocio-2026"},
 	}
 	for _, e := range ejemplos {
 		if err := guardarCuenta(db, e.nombre, e.rol, e.clave); err != nil {
@@ -56,6 +58,15 @@ func SembrarAnfitrion(db *gorm.DB, nombre, clave string) error {
 		return errors.New("el usuario anfitrión es obligatorio y la clave debe tener al menos 12 caracteres")
 	}
 	return guardarCuenta(db, strings.TrimSpace(nombre), RolAnfitrion, clave)
+}
+
+// SembrarNegocio configura una cuenta operativa con credenciales externas al
+// repositorio. En modo demo se usa la cuenta ficticia creada por Sembrar.
+func SembrarNegocio(db *gorm.DB, nombre, clave string) error {
+	if strings.TrimSpace(nombre) == "" || len(clave) < 12 {
+		return errors.New("el usuario de negocio es obligatorio y la clave debe tener al menos 12 caracteres")
+	}
+	return guardarCuenta(db, strings.TrimSpace(nombre), RolNegocio, clave)
 }
 
 func guardarCuenta(db *gorm.DB, nombre, rol, clave string) error {

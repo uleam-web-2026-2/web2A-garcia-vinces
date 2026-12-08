@@ -105,6 +105,13 @@ func main() {
 		if err := sesion.SembrarAnfitrion(db, usuario, clave); err != nil {
 			log.Fatal(err)
 		}
+		usuarioNegocio := os.Getenv("NEGOCIO_USUARIO")
+		claveNegocio := os.Getenv("NEGOCIO_CLAVE")
+		if usuarioNegocio != "" || claveNegocio != "" {
+			if err := sesion.SembrarNegocio(db, usuarioNegocio, claveNegocio); err != nil {
+				log.Fatal(err)
+			}
+		}
 	}
 	// Los eventos conservan una FK al usuario de dominio. En instalaciones
 	// nuevas se crea la fila correspondiente a cada cuenta autenticada.
@@ -155,14 +162,17 @@ func main() {
 	servicioEventos := latent.NuevoServicioEventos(repoEventos)
 	avisos := transporte.NuevosAvisosPrivados(tokens, origenFront)
 	servicioEventos.AvisarCon(avisos)
+	var planes *cobros.Servicio
 	if os.Getenv("PAGOS_HABILITADOS") == "true" {
-		planes := cobros.Nuevo(conexionSQL)
+		planes = cobros.Nuevo(conexionSQL)
+		planes.AvisarCon(avisos)
+		servicioEventos.ConCanceladorPago(planes.CancelarEvento)
 		transporte.RutasPlanes(r, tokens, planes)
 		transporte.RutasAltas(r.With(httprate.LimitBy(15, time.Minute, porIP)), altas.Nuevo(conexionSQL))
 		go recibirPagos(planes, avisos)
 	}
 	r.Get("/ws", avisos.Conectar)
-	reportes, err := transporte.Reportes(servicioEventos)
+	reportes, err := transporte.ReportesConPagos(servicioEventos, planes)
 	if err != nil {
 		log.Fatal("no se pudo preparar GraphQL: ", err)
 	}
@@ -186,6 +196,11 @@ func recibirPagos(planes *cobros.Servicio, avisos *transporte.Avisos) {
 	reloj := time.NewTicker(time.Second)
 	defer reloj.Stop()
 	for range reloj.C {
+		ctxVencimiento, cancelarVencimientos := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := planes.ExpirarPendientes(ctxVencimiento); err != nil {
+			slog.Error("no se pudieron vencer pagos manuales")
+		}
+		cancelarVencimientos()
 		for i := 0; i < 20; i++ {
 			ctx, cancelar := context.WithTimeout(context.Background(), 5*time.Second)
 			plan, usuario, err := planes.AplicarResultado(ctx)
