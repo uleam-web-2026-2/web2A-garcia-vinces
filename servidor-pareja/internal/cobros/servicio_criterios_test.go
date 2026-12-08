@@ -67,6 +67,14 @@ func (c criterioConn) QueryContext(_ context.Context, query string, args []drive
 		}
 		c.db.eventoEstado = "cancelado"
 		return &criterioRows{columns: []string{"id", "nombre", "codigo_acceso", "disparo_por_invitado", "max_invitado", "estado", "fecha_revelado", "usuario_id"}, values: []driver.Value{int64(12), "Fiesta", "EVT-AAAAAA", int64(3), int64(10), "cancelado", nil, int64(4)}}, nil
+	case strings.Contains(query, "SELECT estado FROM public.eventos"):
+		return &criterioRows{columns: []string{"estado"}, values: []driver.Value{c.db.eventoEstado}}, nil
+	case strings.Contains(query, "SELECT count(*) FROM public.planes_evento"):
+		var vigentes int64
+		if c.db.planEstado == "aprobado" {
+			vigentes = 1
+		}
+		return &criterioRows{columns: []string{"count"}, values: []driver.Value{vigentes}}, nil
 	case strings.Contains(query, "SELECT estado, usuario_id FROM public.eventos"):
 		return &criterioRows{columns: []string{"estado", "usuario_id"}, values: []driver.Value{c.db.eventoEstado, int64(4)}}, nil
 	case strings.Contains(query, "SELECT p.id, p.evento_id, p.estado, p.total_centavos"):
@@ -201,5 +209,36 @@ func TestCriterio9CancelacionAnulaPagoPendienteYBloqueaConfirmacionTardia(t *tes
 	}
 	if _, err = servicio.ConfirmarManual(context.Background(), 12, 91, "REF-1234"); !errors.Is(err, ErrConflicto) {
 		t.Fatalf("la confirmación tardía debía responder conflicto; error=%v", err)
+	}
+}
+
+func TestCriterio4RechazaOtroPagoSiYaFueAprobado(t *testing.T) {
+	ahora := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	for _, anterior := range []string{"tarjeta", "deuna", "efectivo"} {
+		t.Run(anterior, func(t *testing.T) {
+			db := &criterioDB{eventoEstado: "activo", planEstado: "aprobado", medio: anterior}
+			servicio := nuevoServicioCriterio(t, db, ahora)
+			for _, medio := range []string{"deuna", "efectivo"} {
+				if _, err := servicio.SolicitarPendiente(context.Background(), 12, 4, medio); !errors.Is(err, ErrVigente) {
+					t.Fatalf("nuevo pago %s: se esperaba ErrVigente, resultado=%v", medio, err)
+				}
+			}
+		})
+	}
+}
+
+func TestCriterio5DeUnaVenceTras24Horas(t *testing.T) {
+	inicio := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	vence, err := vencimientoPendiente("deuna", inicio)
+	if err != nil || vence.Sub(inicio) != 24*time.Hour {
+		t.Fatalf("vencimiento inesperado: %v, error=%v", vence, err)
+	}
+	db := &criterioDB{eventoEstado: "activo", planEstado: "por_confirmar", medio: "deuna", vence: vence}
+	servicio := nuevoServicioCriterio(t, db, inicio.Add(24*time.Hour))
+	if _, err := servicio.ConfirmarManual(context.Background(), 12, 91, "REF-1234"); !errors.Is(err, ErrConflicto) {
+		t.Fatalf("se esperaba un conflicto al vencer: %v", err)
+	}
+	if db.planEstado != "vencido" {
+		t.Fatalf("estado después del vencimiento: %q", db.planEstado)
 	}
 }

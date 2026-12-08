@@ -55,7 +55,36 @@ Fuente interna: `public.embudo`. [Publicación de TikTok](https://vt.tiktok.com/
 
 ## 9. El cambio anunciado
 
-Pendiente del anuncio. Registrar el enlace del PR y la tabla de archivos previstos y tocados cuando exista el pedido.
+El [PR #19](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/19) contiene el cambio original y figura fusionado. La corrección está en el [PR #20](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/20). La tabla compara la predicción del commit 85a5426 con los archivos modificados desde la base de las 08:00 (2abde6d) hasta el marcador de los criterios 8 y 9 (1ddfc86).
+
+| Archivo | Predicho | Tocado de verdad |
+| --- | --- | --- |
+| `.env.compose.example` | Sí | No |
+| `cliente/public/app.js` | Sí | Sí |
+| `cliente/public/estilos.css` | Sí | Sí |
+| `cliente/public/index.html` | No | Sí |
+| `cliente/public/privacidad.html` | No | Sí |
+| `docs/api.html` | Sí | Sí |
+| `docs/hito3/despliegue.md` | Sí | Sí |
+| `docs/hito3/esquema.sql` | Sí | Sí |
+| `docs/hito3/listos-8-9.md` | Sí | Sí |
+| `docs/hito3/prediccion.md` | No | Sí |
+| `docs/openapi.yaml` | Sí | Sí |
+| `render.yaml` | Sí | Sí |
+| `servidor-pareja/.env.example` | Sí | Sí |
+| `servidor-pareja/internal/cobros/servicio_criterios_test.go` | Sí | Sí |
+| `servidor-pareja/internal/cobros/servicio.go` | Sí | Sí |
+| `servidor-pareja/internal/latent/aviso.go` | No | Sí |
+| `servidor-pareja/internal/latent/eventos_servicio.go` | Sí | Sí |
+| `servidor-pareja/internal/sesion/usuarios_test.go` | No | Sí |
+| `servidor-pareja/internal/sesion/usuarios.go` | Sí | Sí |
+| `servidor-pareja/internal/transporte/eventos_http.go` | Sí | No |
+| `servidor-pareja/internal/transporte/hito3_test.go` | No | Sí |
+| `servidor-pareja/internal/transporte/planes_criterios_test.go` | Sí | Sí |
+| `servidor-pareja/internal/transporte/planes.go` | Sí | Sí |
+| `servidor-pareja/internal/transporte/reportes_pago_test.go` | No | Sí |
+| `servidor-pareja/internal/transporte/reportes.go` | No | Sí |
+| `servidor-pareja/main.go` | Sí | Sí |
 
 ## 10. Recuadro de cumplimiento
 

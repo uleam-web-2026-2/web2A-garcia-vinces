@@ -36,6 +36,7 @@ const vistas = {
 let token = "";
 let tokenNegocio = "";
 let socket;
+let temporizadorAvisoPago;
 
 navegacionVistas.addEventListener("click", (evento) => {
   const boton = evento.target.closest("[data-vista]");
@@ -123,6 +124,22 @@ const numerosTarjetaPrueba = {
 function mostrarEstadoPago(salida, estadoPago, texto) {
   salida.dataset.estado = estadoPago;
   salida.textContent = texto;
+}
+
+function mostrarPagoAprobadoFlotante() {
+  const aviso = document.querySelector("#aviso");
+  aviso.textContent = "Pago aprobado";
+  aviso.classList.add("aviso-flotante", "aviso-pago-aprobado");
+  clearTimeout(temporizadorAvisoPago);
+  temporizadorAvisoPago = setTimeout(() => {
+    aviso.classList.remove("aviso-flotante", "aviso-pago-aprobado");
+    aviso.textContent = "";
+  }, 5000);
+}
+
+function limpiarAvisoFlotante() {
+  clearTimeout(temporizadorAvisoPago);
+  document.querySelector("#aviso").classList.remove("aviso-flotante", "aviso-pago-aprobado");
 }
 
 async function copiarTexto(texto) {
@@ -475,6 +492,7 @@ function recibirAvisos(credencial) {
     }
     const {tipo, id, estado} = aviso;
     const salida = document.querySelector("#aviso");
+    limpiarAvisoFlotante();
     salida.textContent = tipo === "foto_subida"
       ? `Nueva foto en el evento ${id}; actualizando participación…`
       : `Evento ${id} · ${tipo.replaceAll("_", " ")} · ${estado}`;
@@ -494,6 +512,7 @@ function recibirAvisos(credencial) {
         .find((elemento) => elemento.dataset.eventoId === String(id));
       const estadoPago = tarjeta?.querySelector(".estado-pago");
       if (estadoPago) await gestionarPago(id, estadoPago);
+      if (tipo === "pago_resuelto" && estado === "aprobado") mostrarPagoAprobadoFlotante();
     }
   };
 }
@@ -672,7 +691,9 @@ actualizar.addEventListener("click", cargarEventos);
 document.querySelector("#salir").addEventListener("click", () => {
   socket?.close();
   socket = undefined;
-  document.querySelector("#aviso").textContent = "";
+  const aviso = document.querySelector("#aviso");
+  limpiarAvisoFlotante();
+  aviso.textContent = "";
   token = "";
   eventos.replaceChildren();
   crear.reset();
