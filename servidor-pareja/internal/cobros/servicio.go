@@ -82,6 +82,10 @@ func (s *Servicio) Solicitar(ctx context.Context, evento, usuario uint, resultad
 	} else if estadoEvento != latent.EstadoActivo {
 		return Plan{}, ErrConflicto
 	}
+	if _, err = tx.ExecContext(ctx, `UPDATE public.planes_evento SET estado = 'vencido'
+ WHERE evento_id = $1 AND estado = 'por_confirmar' AND vence_en <= $2`, evento, s.ahora().UTC()); err != nil {
+		return Plan{}, err
+	}
 	err = tx.QueryRowContext(ctx, `INSERT INTO public.planes_evento (evento_id, anfitrion_id)
  SELECT id, usuario_id FROM public.eventos WHERE id = $1 AND usuario_id = $2
  RETURNING id, estado`, evento, usuario).Scan(&p.ID, &p.Estado)

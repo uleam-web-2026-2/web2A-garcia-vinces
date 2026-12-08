@@ -11,7 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func TestCriterio8OperacionesDeNegocioRechazanOtrosRoles(t *testing.T) {
+func TestCriterio2SoloNegocioPuedeConfirmarConComprobante(t *testing.T) {
 	tokens := sesion.NuevosTokens("clave local reservada a esta prueba")
 	r := chi.NewRouter()
 	RutasPlanes(r, tokens, cobros.Nuevo(nil))
