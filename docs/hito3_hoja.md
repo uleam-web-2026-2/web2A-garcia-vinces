@@ -55,7 +55,7 @@ Fuente interna: `public.embudo`. [Publicación de TikTok](https://vt.tiktok.com/
 
 ## 9. El cambio anunciado
 
-El [PR #19](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/19) contiene el cambio original y figura fusionado. La tabla compara la predicción del commit 85a5426 con los archivos modificados desde la base de las 08:00 (2abde6d) hasta el marcador de los criterios 8 y 9 (1ddfc86).
+El [PR #19](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/19) contiene el cambio original y figura fusionado. La corrección está en el [PR #20](https://github.com/uleam-web-2026-2/web2A-garcia-vinces/pull/20). La tabla compara la predicción del commit 85a5426 con los archivos modificados desde la base de las 08:00 (2abde6d) hasta el marcador de los criterios 8 y 9 (1ddfc86).
 
 | Archivo | Predicho | Tocado de verdad |
 | --- | --- | --- |
