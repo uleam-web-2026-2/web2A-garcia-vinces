@@ -45,7 +45,7 @@ func TestReportesProtegidos(t *testing.T) {
 	for _, caso := range []struct {
 		rol    string
 		codigo int
-	}{{"", 401}, {sesion.RolInvitado, 403}, {sesion.RolAnfitrion, 200}} {
+	}{{"", 401}, {sesion.RolInvitado, 403}, {sesion.RolNegocio, 403}, {sesion.RolAnfitrion, 200}} {
 		got := pedir(caso.rol, consulta)
 		if got.Code != caso.codigo {
 			t.Fatalf("rol %q: %d %s", caso.rol, got.Code, got.Body)
